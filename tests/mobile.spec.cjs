@@ -1,0 +1,23 @@
+const {test,expect}=require('@playwright/test');
+for(const viewport of [{width:393,height:740},{width:740,height:393}]){
+ test('game table '+viewport.width+'x'+viewport.height,async({page})=>{
+ await page.setViewportSize(viewport);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('https://telegram.org/**',r=>r.fulfill({body:'',contentType:'application/javascript'}));
+ await page.addInitScript(()=>{
+ window.Telegram={WebApp:{initData:'test',initDataUnsafe:{user:{id:1}},ready(){},expand(){}}};
+ window.sent=[];window.WebSocket=class{static OPEN=1;readyState=1;constructor(){window.mockSocket=this;setTimeout(()=>this.onopen?.(),0);}send(s){window.sent.push(JSON.parse(s));}};
+ });
+ await page.goto('http://127.0.0.1:8080');
+ await page.waitForFunction(()=>window.mockSocket?.onmessage);
+ await page.evaluate(()=>window.mockSocket.onmessage({data:JSON.stringify({type:'state',room:{actor:0,creator:'1',seats:[{id:'1',online:true},{id:'2',online:true},{id:'3',online:true}],deadline:null,game:{mode:'two',revision:1,turn:0,paused:false,sizes:[3,2,2],own:[{rank:6,suit:'clubs'},{rank:9,suit:'hearts'},{rank:14,suit:'spades'}],table:[{rank:7,suit:'hearts'}],trump:'hearts',pendingDiscard:false,pendingDefeat:null,last:{actor:1,kind:'play',card:{rank:7,suit:'hearts'}}}},names:{'2':'Игрок 2','3':'Игрок 3'}})}));
+ await expect(page.locator('#game')).toBeVisible();
+ await expect(page.locator('#hand .card')).toHaveCount(3);
+ await expect(page.getByText('Ваш ход',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.locator('#hand .card').nth(1).click();
+ await page.getByRole('button',{name:'Положить карту',exact:true}).click();
+ expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'move',revision:1,action:{kind:'two',action:{kind:'play',index:1}}});
+ expect(errors).toEqual([]);
+ });
+}
