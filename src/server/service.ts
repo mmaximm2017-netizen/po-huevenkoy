@@ -11,7 +11,7 @@ export function startGame(s:Service,id:string,timer:Room['timer'],now:number,ran
 function settle(s:Service,room:Room,now:number):Service{
  const g=room.session?.game;
  if(g?.mode!=='finished'||!s.gameId||s.room.session?.game.mode==='finished')return {...s,room};
- const ledger=recordGame(s.ledger,{id:s.gameId,date:now,players:room.seats.map(p=>p.id),loser:room.seats[g.loser].id,remaining:g.remaining,training:room.seats.some(p=>p.bot)});
+ const ledger=recordGame(s.ledger,{id:s.gameId,date:now,players:room.seats.map(p=>p.id),loser:g.loser<0?'':room.seats[g.loser].id,remaining:g.remaining,training:room.seats.some(p=>p.bot)});
  return {...s,room,ledger};
 }
 export function playerAction(s:Service,id:string,action:GameAction,revision:number,now:number):Service{return settle(s,move(s.room,id,action,revision,now),now);}
