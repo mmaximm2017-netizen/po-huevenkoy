@@ -2,7 +2,7 @@ import {beats,followsRank,type Card,type Trump} from './cards';
 import type {GameAction} from './game';
 export type BotMemory={seen:Card[];attention:number[]};
 export type Observation={actor:number;count:3|4;turn:number;revision:number;last?:{actor:number;suspicion:number};sizes:number[]} & (
- {phase:1;own:Card[];tops:(Card|null)[];deckCount:number;held:{card:Card;source:'own'|'deck'}|null} |
+ {phase:1;own:Card[];tops:(Card|null)[];deckCount:number;mustDraw?:boolean;held:{card:Card;source:'own'|'deck'}|null} |
  {phase:2;own:Card[];table:Card[];trump:Trump;pendingDiscard:boolean;pendingDefeat:number|null} |
  {phase:'penalty';own:Card[];awaiting:boolean;offender:number}
 );
@@ -39,7 +39,7 @@ export function decide(o:Observation,m:BotMemory,random=Math.random):Decision|nu
    const target=legal.length?(wrong.length&&random()<risk?pick(wrong):pick(legal)):o.held.source==='deck'?o.actor:possible.length?pick(possible):null;
    return target===null?null:decision({kind:'one',action:{kind:'place',target}},'Выбрать стопку для карты',true);
   }
-  const top=o.own.at(-1),legal=top?targets(top,false):[];
+  const top=o.own.at(-1),legal=top&&!o.mustDraw?targets(top,false):[];
   if(legal.length&&(!o.deckCount||random()>=risk))return decision({kind:'one',action:{kind:'takeOwn'}},'Переложить верхнюю карту');
   if(o.deckCount)return decision({kind:'one',action:{kind:'draw'}},'Взять карту из колоды');
   if(o.sizes.filter(n=>n>0).length===1&&o.own.length)return decision({kind:'confirm'},'Подтвердить поражение');
