@@ -11,7 +11,7 @@ export function observe(g:Game,actor:number):Observation|null{
  }
  if(g.mode==='one'){
   const s=g.state;
-  return structuredClone({...base,phase:1 as const,turn:s.finalRecipient!==null?s.stacks.findIndex(h=>h.length):s.turn,own:s.stacks[actor].slice(-1),tops:s.stacks.map(h=>h.at(-1)??null),sizes:s.stacks.map(h=>h.length),deckCount:s.deck.length,held:s.held,last:s.last?{actor:s.last.actor,suspicion:0.08}:undefined});
+  return structuredClone({...base,phase:1 as const,turn:s.finalRecipient!==null?s.stacks.findIndex(h=>h.length):s.turn,own:s.stacks[actor].slice(-1),tops:s.stacks.map(h=>h.at(-1)??null),sizes:s.stacks.map(h=>h.length),deckCount:s.deck.length,mustDraw:s.last?.kind==='place'&&s.last.actor===s.turn&&s.last.target===s.turn,held:s.held,last:s.last?{actor:s.last.actor,suspicion:0.08}:undefined});
  }
  const s=g.state;
  return structuredClone({...base,phase:2 as const,turn:s.turn,own:s.hands[actor],sizes:s.hands.map(h=>h.length),table:s.table,trump:s.trump,pendingDiscard:s.pendingDiscard,pendingDefeat:s.pendingDefeat,last:g.previous?.last?{actor:g.previous.last.actor,suspicion:0.08}:s.last?{actor:s.last.actor,suspicion:0.08}:undefined});
@@ -23,7 +23,7 @@ export function inferSuspicion(before:Observation|null,after:Observation|null):n
  const actor=after.last.actor;
  if(before.phase===1&&after.phase===1){
   const top=before.tops[actor];
-  const movable=!!top&&before.tops.some((t,i)=>i!==actor&&t!==null&&followsRank(top,t));
+  const movable=!before.mustDraw&&!!top&&before.tops.some((t,i)=>i!==actor&&t!==null&&followsRank(top,t));
   if(!before.held&&after.held)return after.held.source==='deck'?(movable?1:0):movable?0:1;
   if(before.held&&!after.held){
    const card=before.held.card;
