@@ -45,6 +45,7 @@ function render(){
  }
  const opponents=$('opponents'),cards=$('cards'),hand=$('hand'),deck=$('deck'),actions=$('actions');
  for(const el of [opponents,cards,hand,deck,actions,$('trump')])el.replaceChildren();
+ $('table').onclick=null;
  const turn=g.turn===a&&a>=0&&!g.paused;
  $('game').dataset.count=String(room.seats.length);
  room.seats.forEach((s,i)=>{const el=node('div','seat'+(g.turn===i?' turn':''));el.dataset.target=String(i);el.dataset.position=String((i-(a<0?0:a)+room.seats.length)%room.seats.length);el.append(avatar(s,i));el.append(node('div','name',name(s,i)),node('div','',String(g.sizes?.[i]??0)+' '+cardWord(g.sizes?.[i]??0)));if(g.mode==='one'||g.mode==='penalty'&&g.phase===1){const top=g.tops?.[i];if(top)el.append(card(top,()=>{if(g.mode==='one'&&turn){if(g.held)one('place',i);else if(i===a)one('takeOwn');}}));else if(i===a&&g.mode==='one'&&g.held&&turn)button(el,'Положить',()=>one('place',i));}opponents.append(el);});
@@ -56,9 +57,9 @@ function render(){
  }
  if(g.mode==='two'){
  $('trump').textContent=g.trump?'Козырь '+suits[g.trump]:'Без козыря';
- if(g.pendingDiscard){cards.append(node('div','discard-notice','Отбой'));if(turn&&g.pendingDefeat===null&&!g.paused)$('status').textContent='Отбой. Начните новый круг любой картой';}else g.table.forEach((c,i)=>cards.append(card(c,()=>{if(turn&&i===0)two('take');})));
+ if(g.pendingDiscard){cards.append(node('div','discard-notice','Отбой'));if(turn&&g.pendingDefeat===null&&!g.paused)$('status').textContent='Отбой. Начните новый круг любой картой';}else g.table.forEach((c,i)=>cards.append(card(c,()=>{if(turn&&selected!==null){two('play',selected);selected=null;}else if(turn&&i===0)two('take');})));
  sortedHand(g.own).forEach(({c,i})=>{const b=card(c,()=>{if(!turn)return;if(selected===i){two('play',i);selected=null;}else{selected=i;render();}});b.dataset.handIndex=String(i);if(selected===i)b.classList.add('selected');if(turn)drag(b,()=>two('play',i),el=>!!el?.closest('#table'));hand.append(b);});
- if(turn&&selected!==null)button(actions,'Положить карту',()=>two('play',selected));
+ $('table').onclick=e=>{if(turn&&selected!==null&&!e.target.closest('button')){two('play',selected);selected=null;}};
  if(a>=0&&g.pendingDefeat===a)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
  }
  if(g.mode==='penalty'&&g.awaiting.includes(a)){(g.phase===2?sortedHand(g.own):g.own.map((c,i)=>({c,i}))).forEach(({c,i})=>hand.append(card(c,()=>move({kind:'penalty',index:i}))));button(actions,'Не давать карту',()=>move({kind:'penalty',index:null}));}
