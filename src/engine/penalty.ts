@@ -1,6 +1,6 @@
 import type { Card } from './cards';
 import type { PhaseOne } from './phase-one';
-import { activeCount, nextActive, type PhaseTwo } from './phase-two';
+import { activeCount, activePlayers, nextActive, type PhaseTwo } from './phase-two';
 
 export type Penalty = { offender: number; awaiting: number[]; correct: boolean; accuser?:number; accused?:number; reason?:string; gift?:{actor:number;card:Card} };
 export type PenaltyState =
@@ -31,7 +31,7 @@ export function challengeTwo(previous: PhaseTwo, accuser: number): PenaltyState 
  const s = structuredClone(previous), last = s.last;
  if (!last) throw Error('No challengeable action');
  checkAccuser(accuser,last.actor,s.hands.length);
- if (!s.hands[accuser].length) throw Error('Eliminated player');
+ if (!activePlayers(s).includes(accuser)) throw Error('Eliminated player');
  const offender = last.violation ? last.actor : accuser;
  s.hands[offender].push(...s.table);
  s.table = []; s.pendingDiscard = false; s.pendingDefeat = null; s.last = null;
@@ -57,6 +57,7 @@ export function finishPenalty(previous: PenaltyState): PhaseOne | PhaseTwo {
  const p=structuredClone(previous);
  if(p.phase===1) return p.state;
  const s=p.state;
+ s.active=activePlayers(s).filter(i=>s.hands[i].length);
  s.threshold=activeCount(s);
  if(s.threshold===1) {
   s.pendingDefeat=s.hands.findIndex(h=>h.length);
