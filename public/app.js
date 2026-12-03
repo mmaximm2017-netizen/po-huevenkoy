@@ -126,7 +126,7 @@ const clock=node('span','clock');$('status').after(clock);
 setInterval(()=>{const d=room?.deadline;clock.textContent=d&&!room?.game?.paused?Math.max(0,Math.ceil((d-Date.now())/1000))+' сек':'';},250);
 
 function avatar(s,i){
- const fallback=node('span','avatar',s.bot?'Б':name(s,i).slice(0,1).toUpperCase());
+ const fallback=node('span','avatar',s.bot?['🤖','🤖','👾','🤖'][i%4]:name(s,i).slice(0,1).toUpperCase());
  if(!photos[s.id]||s.bot)return fallback;
  const img=node('img','avatar');img.alt='';img.referrerPolicy='no-referrer';img.onerror=()=>img.replaceWith(fallback);img.src=photos[s.id];return img;
 }
