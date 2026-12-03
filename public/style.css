@@ -227,3 +227,8 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 #game[data-phase="two"] #cards{flex-wrap:nowrap;gap:2px}
 #game[data-phase="two"] #cards .card{flex-shrink:0}
 @media(orientation:landscape) and (max-height:500px){#hand.hand-fan{--w:42px;padding-top:8px}#game[data-phase="two"] #table{--card-w:36px}}
+
+/* Single turn indicator in the upper-right corner of the table. */
+#game:not([hidden]) #status{position:absolute;top:8px;right:10px;z-index:4;max-width:38%;text-align:right;font-size:11px;line-height:1.25;color:#e3d6b7;pointer-events:none;overflow-wrap:anywhere}
+#game .seat .turn-label{display:none}
+#game:has(.seat[data-position="0"].turn) #status{color:#b3ed67;font-weight:700}
