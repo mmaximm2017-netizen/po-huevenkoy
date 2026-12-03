@@ -23,6 +23,11 @@ jobs:
       - run: npm audit --audit-level=moderate
       - run: node --check public/app.js
       - run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/game-build
+      - run: npm install --no-save @playwright/test
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8080 --directory public &
+          npx playwright test tests/mobile.spec.cjs --workers=1
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
