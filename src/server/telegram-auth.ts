@@ -3,7 +3,7 @@ async function hmac(key:Uint8Array<ArrayBuffer>,message:string):Promise<Uint8Arr
  const cryptoKey=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign']);
  return new Uint8Array(await crypto.subtle.sign('HMAC',cryptoKey,encoder.encode(message)));
 }
-export async function authenticateTelegram(initData:string,botToken:string,nowSeconds=Math.floor(Date.now()/1000),maxAge=3600):Promise<{id:string;name:string}>{
+export async function authenticateTelegram(initData:string,botToken:string,nowSeconds=Math.floor(Date.now()/1000),maxAge=3600):Promise<{id:string;name:string;photo?:string}>{
  if(!botToken||!initData||initData.length>16384)throw Error('Unauthorized');
  const params=new URLSearchParams(initData);
  const entries:Array<[string,string]>=[];
@@ -21,5 +21,5 @@ export async function authenticateTelegram(initData:string,botToken:string,nowSe
  if(difference!==0)throw Error('Unauthorized');
  const user=JSON.parse(params.get('user')??'null');
  if(!user||!Number.isSafeInteger(user.id)||user.id<=0||typeof user.first_name!=='string')throw Error('Unauthorized');
- return {id:String(user.id),name:[user.first_name,typeof user.last_name==='string'?user.last_name:''].filter(Boolean).join(' ')};
+ return {...(typeof user.photo_url==='string'&&user.photo_url.startsWith('https://')&&user.photo_url.length<2048?{photo:user.photo_url}:{}),id:String(user.id),name:[user.first_name,typeof user.last_name==='string'?user.last_name:''].filter(Boolean).join(' ')};
 }
