@@ -22,6 +22,6 @@ export function rematchTraining(owner:string,save:TrainingSave,now:number,random
  if(save.owner!==owner)throw Error('Forbidden');
  const s=save.session;
  if(s.game.mode!=='finished')throw Error('Game unfinished');
- const game=newGame(s.game.count,(s.game.loser+1)%s.game.count,random);
+ const game=newGame(s.game.count,s.game.loser<0?Math.floor(random()*s.game.count):(s.game.loser+1)%s.game.count,random);
  return {...save,session:{...createSession(game,s.bots.map(b=>b.actor),s.debug,now),speed:s.speed},savedAt:now};
 }
