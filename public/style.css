@@ -250,3 +250,14 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
  #game[data-phase="one"][data-count="3"] #opponents .seat{gap:3px;padding:2px}
  #game[data-phase="one"] #opponents .seat[data-position="0"]>.card{margin-bottom:3px}
 }
+
+/* Subtle woven felt, without external assets. */
+#game:not([hidden]){background-image:repeating-linear-gradient(45deg,#ffffff03 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,#00000005 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 35%,#236342,#073b27 78%,#052b1c)}
+#opponents .seat .seat-identity .seat-count{display:inline-flex;align-items:center;gap:4px}
+#opponents .seat .seat-identity .seat-count:before{content:'';display:inline-block;width:8px;height:11px;border:1px solid #d5c9a4;border-radius:2px;box-shadow:-2px 2px 0 -1px #174b35,-3px 3px 0 -1px #d5c9a4}
+@media(orientation:portrait){
+ #game[data-phase="one"][data-count="4"]:not([hidden]){--card-w:clamp(42px,min(22vw,calc((100dvh - 210px)/4.2)),112px)}
+ #game[data-phase="one"][data-count="4"] #table .card{width:min(var(--card-w),21vw)}
+ #game[data-phase="one"][data-count="4"] #table{transform:translateY(22px)}
+ #game[data-phase="one"][data-count="3"]:not([hidden]){--card-w:clamp(52px,min(26vw,calc((100dvh - 180px)/3.7)),124px)}
+}
