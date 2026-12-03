@@ -165,3 +165,9 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 .card.original-face::before,.card.original-face::after{content:none!important}
 
 .card.original-face{padding:0!important;overflow:hidden;background-image:none!important;display:grid;place-items:center}.card.original-face .face-image{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:fill;pointer-events:none}.card.original-face{position:relative}
+
+#game[data-phase="one"] #table{flex-wrap:nowrap}
+#deck .deck-back:disabled{opacity:1;cursor:default}
+#deck .deck-exhausted:disabled{opacity:.35}
+#table:has(#deck .deck-back){flex-wrap:nowrap;gap:8px}
+#table:has(#deck .deck-back) #cards{flex-wrap:nowrap}
