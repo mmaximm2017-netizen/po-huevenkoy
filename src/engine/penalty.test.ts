@@ -50,3 +50,25 @@ describe('penalties',()=>{
  expect(p.state).toMatchObject({hands:[[c(6)],[c(9),c(7),c(8)],[c(10)]],table:[]});
  });
 });
+
+import {applyGame,type Game} from './game';
+import {createSession,dispatch,plan} from './bot-session';
+describe('phase one turn after human catches bot',()=>{
+ for(const count of [3,4] as const)for(const offender of Array.from({length:count-1},(_,i)=>i+1))for(const kind of ['draw','takeOwn','place'] as const){
+ it('passes clockwise: '+count+'/'+offender+'/'+kind,()=>{
+ const stacks=Array.from({length:count},()=>[c(6)]);
+ const card=c(9);
+ const state:PhaseOne={stacks,deck:[c(10)],turn:offender,held:kind==='place'?null:{card,source:kind==='draw'?'deck':'own'},last:{actor:offender,kind,card,violation:true,...(kind==='place'?{target:0}:{})},finalCard:null,finalRecipient:null};
+ if(kind==='place')stacks[0].push(card);
+ let s=createSession({count,revision:0,mode:'one',state} as Game,Array.from({length:count-1},(_,i)=>i+1),true,0);
+ s=dispatch(s,0,{kind:'challenge'},s.game.revision,1);
+ while(s.game.mode==='penalty'){const actor=s.game.state.penalty.awaiting[0];s=dispatch(s,actor,{kind:'penalty',index:0},s.game.revision,2);}
+ expect(s.game.mode).toBe('one');
+ if(s.game.mode!=='one')throw Error('Unexpected phase');
+ expect(s.game.state.turn).toBe((offender+1)%count);
+ expect(s.game.state.held).toBeNull();
+ expect(()=>applyGame(s.game,offender,{kind:'one',action:{kind:'draw'}},s.game.revision)).toThrow();
+ expect(plan(s,3,()=>0.5).queue.every(d=>d.actor!==offender)).toBe(true);
+ });
+ }
+});
