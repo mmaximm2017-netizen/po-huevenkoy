@@ -30,7 +30,26 @@ jobs:
       - run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 esbuild@0.28.2
       - run: node scripts/build-offline.mjs
       - run: npx cap add android && npx cap sync android
+      - name: Restore permanent signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing permanent Android signing secret"; exit 1; }
+          umask 077
+          mkdir -p "$HOME/.android"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+      - name: Set increasing Android version
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode $GITHUB_RUN_NUMBER/" android/app/build.gradle
+          grep -q "versionCode $GITHUB_RUN_NUMBER" android/app/build.gradle
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$HOME/.android/debug.keystore"
       - uses: actions/upload-artifact@v4
         with:
           name: po-huevenkoy-android
