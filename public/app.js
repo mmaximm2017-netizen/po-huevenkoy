@@ -99,13 +99,14 @@ async function showAccusation(previous,next){
  if(from&&to){const a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),x=a.left+a.width/2,y=a.top+a.height/2,dx=b.left+b.width/2-x,dy=b.top+b.height/2-y;arrow=node('div','accusation-arrow');Object.assign(arrow.style,{left:x+'px',top:y+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'});overlay.append(arrow);}
  const punished=document.querySelector('[data-target="'+g.offender+'"]');punished?.classList.add('accusation-punished');
  animating=true;
- try{await new Promise(resolve=>setTimeout(resolve,3000));}finally{overlay.remove();punished?.classList.remove('accusation-punished');animating=false;}
+ try{await new Promise(resolve=>setTimeout(resolve,g.accusationUntil?Math.max(0,g.accusationUntil-Date.now()):0));}finally{overlay.remove();punished?.classList.remove('accusation-punished');animating=false;}
 }
 async function animateAction(previous,next){
  const g=next?.game,p=previous?.game;
- if(g?.mode==='penalty'&&p?.mode==='penalty'&&g.revision===p.revision+1&&g.gift){
- const from=document.querySelector('[data-target="'+g.gift.actor+'"]'),to=document.querySelector('[data-target="'+g.offender+'"]');
- if(from&&to&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),ghost=card(g.gift.card);Object.assign(ghost.style,{position:'fixed',left:a.left+a.width/2+'px',top:a.top+a.height/2+'px',pointerEvents:'none',zIndex:999});document.body.append(ghost);animating=true;try{await ghost.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px))'}],{duration:620,fill:'forwards'}).finished;}finally{ghost.remove();animating=false;}}
+ if(g&&p&&g.revision===p.revision+1&&g.publicGift?.revision===g.revision){
+ const gift=g.publicGift;
+ const from=document.querySelector('[data-target="'+gift.actor+'"]'),to=document.querySelector('[data-target="'+gift.offender+'"]');
+ if(from&&to&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),ghost=card(gift.card);Object.assign(ghost.style,{position:'fixed',left:a.left+a.width/2+'px',top:a.top+a.height/2+'px',pointerEvents:'none',zIndex:999});document.body.append(ghost);animating=true;try{await ghost.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px))'}],{duration:620,fill:'forwards'}).finished;}finally{ghost.remove();animating=false;}}
  return;
  }
  if(!g||!p||g.revision!==p.revision+1||!g.last||g.mode==='penalty'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
