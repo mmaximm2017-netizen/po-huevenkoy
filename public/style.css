@@ -232,3 +232,21 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 #game:not([hidden]) #status{position:absolute;top:8px;right:10px;z-index:4;max-width:38%;text-align:right;font-size:11px;line-height:1.25;color:#e3d6b7;pointer-events:none;overflow-wrap:anywhere}
 #game .seat .turn-label{display:none}
 #game:has(.seat[data-position="0"].turn) #status{color:#b3ed67;font-weight:700}
+
+/* Card-first table: compact identities and independent central lane. */
+#opponents .seat .seat-identity{display:flex;align-items:center;justify-content:center;gap:4px;max-width:100%;min-width:0;line-height:1.15}
+#opponents .seat .seat-identity .name{border:0;background:none;padding:0;max-width:100%;font-size:11px;min-width:0}
+#opponents .seat .seat-identity .seat-count{font-size:11px;white-space:nowrap;flex-shrink:0}
+#opponents .seat .seat-identity .seat-count:before{content:'· ';color:#b6c8b7}
+#opponents .seat[data-position="0"]>.seat-identity{order:1}
+@media(orientation:portrait){
+ #game[data-phase="one"][data-count="4"]:not([hidden]){--card-w:clamp(42px,min(19vw,calc((100dvh - 210px)/4.2)),100px);padding:10px 5px;grid-template-rows:minmax(0,1fr) auto auto;gap:5px}
+ #game[data-phase="one"][data-count="4"] #opponents{grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:4px}
+ #game[data-phase="one"][data-count="4"] #opponents .seat{width:100%;padding:0;gap:3px}
+ #game[data-phase="one"][data-count="4"] #opponents .seat .avatar{width:26px;height:26px}
+ #game[data-phase="one"][data-count="4"] #table{gap:4px;max-width:50%;align-self:center}
+ #game[data-phase="one"][data-count="4"] #table .card{width:min(var(--card-w),21vw)}
+ #game[data-phase="one"][data-count="3"]:not([hidden]){--card-w:clamp(52px,min(23vw,calc((100dvh - 180px)/3.7)),112px);grid-template-rows:minmax(0,1fr) auto auto;gap:5px}
+ #game[data-phase="one"][data-count="3"] #opponents .seat{gap:3px;padding:2px}
+ #game[data-phase="one"] #opponents .seat[data-position="0"]>.card{margin-bottom:3px}
+}
