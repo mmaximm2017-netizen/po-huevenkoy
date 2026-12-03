@@ -261,3 +261,16 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
  #game[data-phase="one"][data-count="4"] #table{transform:translateY(22px)}
  #game[data-phase="one"][data-count="3"]:not([hidden]){--card-w:clamp(52px,min(26vw,calc((100dvh - 180px)/3.7)),124px)}
 }
+
+/* Explicit card dimensions: avoid the previous viewport-height cap. */
+@media(orientation:portrait){
+ #game[data-phase="one"][data-count="4"]:not([hidden]){
+ --card-w:clamp(54px,17.2vw,100px);
+ }
+ #game[data-phase="one"][data-count="4"] #opponents .seat>.card,
+ #game[data-phase="one"][data-count="4"] #opponents .seat>.empty-stack,
+ #game[data-phase="one"][data-count="4"] #table .card{
+ width:var(--card-w);height:calc(var(--card-w)*1.4);min-width:var(--card-w);flex-shrink:0;
+ }
+ #game[data-phase="one"][data-count="4"] #table{max-width:50%;gap:4px}
+}
