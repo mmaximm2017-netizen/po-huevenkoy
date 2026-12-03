@@ -18,9 +18,11 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  const seats=await page.locator('#opponents .seat').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}));
  expect(seats[0].y).toBeGreaterThan(seats[1].y);expect(seats[0].y).toBeGreaterThan(seats[2].y);expect(seats[1].x).toBeLessThan(seats[0].x);expect(seats[2].x).toBeGreaterThan(seats[0].x);
+ await expect(page.locator('#hand .card')).toHaveText(['6♣','Т♠','9♥']);
+ await expect(page.locator('#challenge')).toBeEnabled();
  await page.locator('#hand .card').nth(1).click();
  await page.getByRole('button',{name:'Положить карту',exact:true}).click();
- expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'move',revision:1,action:{kind:'two',action:{kind:'play',index:1}}});
+ expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'move',revision:1,action:{kind:'two',action:{kind:'play',index:2}}});
  const source=await page.locator('#hand .card').first().boundingBox();
  const target=await page.locator('#table').boundingBox();
  await page.mouse.move(source.x+source.width/2,source.y+source.height/2);
