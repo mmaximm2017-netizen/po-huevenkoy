@@ -34,3 +34,5 @@ describe('ratings',()=>{
  expect(recordGame(l,g)).toBe(l);expect(()=>recordGame(l,{...g,loser:'b'})).toThrow();
  });
 });
+
+it('counts draws without changing streaks or penalty points',()=>{let l=recordGame(emptyLedger(),game('1','b'));l=recordGame(l,game('2','',['a','b','c'],0));expect(profile(l,'a')).toMatchObject({games:2,wins:1,losses:0,draws:1,winStreak:1,points:0});expect(profile(l,'b')).toMatchObject({games:2,losses:1,draws:1,lossStreak:1,points:6});expect(ranking(l,3).every(r=>r.games===2)).toBe(true);});
