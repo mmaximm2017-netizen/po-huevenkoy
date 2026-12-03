@@ -42,3 +42,9 @@ it('never returns a turn to a player eliminated in an earlier discard',()=>{
  s=applyPhaseTwo(s,2,{kind:'play',index:0});expect(s.turn).toBe(1);
  expect(s.hands[0]).toHaveLength(0);expect(()=>applyPhaseTwo({...s,turn:0},0,{kind:'take'})).toThrow();
 });
+
+it('ends the game after the last opponent card is taken, preserving final challenge',()=>{
+ let s:PhaseTwo={...fixture(),hands:[[{rank:6,suit:'clubs'}],[],[{rank:7,suit:'hearts'},{rank:8,suit:'hearts'}]],active:[0,2],threshold:2};
+ s=applyPhaseTwo(s,0,{kind:'play',index:0});s=applyPhaseTwo(s,2,{kind:'take'});
+ expect(s.pendingDefeat).toBe(2);expect(s.pendingDraw).toBeFalsy();expect(s.hands[2]).toHaveLength(3);expect(s.table).toHaveLength(0);expect(()=>applyPhaseTwo(s,2,{kind:'play',index:0})).toThrow();
+});
