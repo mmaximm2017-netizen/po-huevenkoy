@@ -20,7 +20,7 @@ export class GameRoom{
  }
  }
  private peer(socket:Socket):Peer{
- let peer=this.peers.get(socket);if(!peer){peer={send:m=>socket.send(m),close:(c,r)=>socket.close(c,r)};this.peers.set(socket,peer);}return peer;
+ let peer=this.peers.get(socket);if(!peer){peer={send:m=>socket.send(m),close:(c,r)=>{socket.serializeAttachment(null);socket.close(c,r);}};this.peers.set(socket,peer);}return peer;
  }
  private serial<T>(fn:()=>Promise<T>):Promise<T>{const task=this.tail.then(fn);this.tail=task.catch(()=>undefined);return task;}
  private async schedule(){
@@ -44,23 +44,23 @@ export class GameRoom{
  webSocketMessage(socket:Socket,message:string|ArrayBuffer){return this.serial(async()=>{
  const peer=this.peer(socket),a=socket.deserializeAttachment() as Attachment|null;
  try{
- if(typeof message!=='string'||message.length>32768){socket.close(1009,'Invalid message');return;}
+ if(typeof message!=='string'||message.length>32768){await this.hub.disconnect(peer);peer.close(1009,'Invalid message');return;}
  if(!a?.client){
  if(!a||Date.now()>=a.authDeadline)throw Error('Authentication expired');
  const msg=JSON.parse(message);if(msg.kind!=='auth'||typeof msg.initData!=='string')throw Error('Unauthorized');
  await this.hub.connect(peer,msg.initData);
  }else await this.hub.receive(peer,message);
  socket.serializeAttachment({client:this.hub.snapshot(peer),authDeadline:a?.authDeadline??0} satisfies Attachment);
- }catch{socket.close(1008,'Request rejected');}
+ }catch{await this.hub.disconnect(peer);peer.close(1008,'Request rejected');}
  finally{await this.schedule();}
  });}
- webSocketClose(socket:Socket){return this.serial(async()=>{await this.hub.disconnect(this.peer(socket));this.peers.delete(socket);await this.schedule();});}
+ webSocketClose(socket:Socket){return this.serial(async()=>{socket.serializeAttachment(null);await this.hub.disconnect(this.peer(socket));this.peers.delete(socket);await this.schedule();});}
  webSocketError(socket:Socket){return this.webSocketClose(socket);}
  alarm(){return this.serial(async()=>{
  const now=Date.now();
  for(const socket of this.state.getWebSockets()){
  const a=socket.deserializeAttachment() as Attachment|null;
- if(!a?.client&&(!a||now>=a.authDeadline))socket.close(1008,'Authentication required');
+ if(a&&!a.client&&now>=a.authDeadline)this.peer(socket).close(1008,'Authentication required');
  }
  try{await this.hub.tick(now);}finally{await this.schedule();}
  });}
