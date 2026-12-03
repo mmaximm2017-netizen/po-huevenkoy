@@ -1,0 +1,55 @@
+import {authenticateTelegram} from './telegram-auth';
+import {execute} from './api';
+import {parseCommand} from './commands';
+import {roomView} from './view';
+import {botTick} from './service';
+import type {Repository} from './storage';
+export interface Peer{send(message:string):void;close(code:number,reason:string):void;}
+type Client={id:string;peer:Peer;window:number;requests:number;expires:number};
+export class RealtimeHub{
+ private clients=new Map<Peer,Client>();
+ private tail:Promise<unknown>=Promise.resolve();
+ constructor(private repo:Repository,private token:string){}
+ private serial<T>(fn:()=>Promise<T>):Promise<T>{const task=this.tail.then(fn);this.tail=task.catch(()=>undefined);return task;}
+ connect(peer:Peer,initData:string,now=Date.now()){return this.serial(async()=>{
+ const {id}=await authenticateTelegram(initData,this.token,Math.floor(now/1000));
+ if(this.clients.has(peer))throw Error('Already connected');
+ await execute(this.repo,id,{kind:'presence',connected:true},now);
+ this.clients.set(peer,{id,peer,window:now,requests:0,expires:now+3600000});
+ await this.broadcast();
+ });}
+ receive(peer:Peer,message:string,now=Date.now()){return this.serial(async()=>{
+ const c=this.clients.get(peer);if(!c)throw Error('Unauthorized');
+ if(now>=c.expires){await this.remove(peer,now);peer.close(1008,'Expired');await this.broadcast();return;}
+ if(now-c.window>=1000){c.window=now;c.requests=0;}
+ if(++c.requests>12||message.length>32768){peer.send(JSON.stringify({type:'error',error:'Rate or size limit'}));return;}
+ try{
+ const command=parseCommand(JSON.parse(message));
+ if(command.kind==='presence')throw Error('Presence is managed by transport');
+ const result=await execute(this.repo,c.id,command,now);
+ peer.send(JSON.stringify({type:'result',...result}));
+ }catch{peer.send(JSON.stringify({type:'error',error:'Command rejected'}));}
+ await this.broadcast();
+ });}
+ private async remove(peer:Peer,now:number){
+ const c=this.clients.get(peer);if(!c)return;
+ this.clients.delete(peer);
+ if(![...this.clients.values()].some(x=>x.id===c.id)){
+ const db=await this.repo.read();
+ if(db.service.room.allowlist.includes(c.id))await execute(this.repo,c.id,{kind:'presence',connected:false},now);
+ }
+ }
+ disconnect(peer:Peer,now=Date.now()){return this.serial(async()=>{await this.remove(peer,now);await this.broadcast();});}
+ tick(now=Date.now()){return this.serial(async()=>{
+ for(const c of [...this.clients.values()])if(now>=c.expires){await this.remove(c.peer,now);c.peer.close(1008,'Expired');}
+ await this.repo.transact(db=>({db:{...db,service:botTick(db.service,now)},result:null}));
+ await this.broadcast();
+ });}
+ private async broadcast(){
+ const {service}=await this.repo.read();
+ for(const c of [...this.clients.values()]){
+ if(!service.room.allowlist.includes(c.id)){this.clients.delete(c.peer);c.peer.close(1008,'Forbidden');continue;}
+ try{c.peer.send(JSON.stringify({type:'state',room:roomView(service.room,c.id)}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
+ }
+ }
+}
