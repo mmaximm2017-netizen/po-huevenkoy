@@ -13,7 +13,8 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await page.evaluate(()=>window.mockSocket.onmessage({data:JSON.stringify({type:'state',room:{actor:0,creator:'1',seats:[{id:'1',online:true},{id:'2',online:true},{id:'3',online:true}],deadline:null,game:{mode:'two',revision:1,turn:0,paused:false,sizes:[3,2,2],own:[{rank:6,suit:'clubs'},{rank:9,suit:'hearts'},{rank:14,suit:'spades'}],table:[{rank:7,suit:'hearts'}],trump:'hearts',pendingDiscard:false,pendingDefeat:null,last:{actor:1,kind:'play',card:{rank:7,suit:'hearts'}}}},names:{'2':'Игрок 2','3':'Игрок 3'}})}));
  await expect(page.locator('#game')).toBeVisible();
  await expect(page.locator('#hand .card')).toHaveCount(3);
- await expect(page.getByText('Ваш ход',{exact:true})).toBeVisible();
+ await expect(page.locator('#status')).toHaveText('Ваш ход');
+ await expect(page.locator('#status')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.locator('#hand .card').nth(1).click();
  await page.getByRole('button',{name:'Положить карту',exact:true}).click();
