@@ -5,7 +5,7 @@ let adminData=null,adminOpen=false;
 let training=null,sharedRoom=null,inTraining=false;
 let visualQueue=Promise.resolve(),animating=false;
 let botRating=false;
-const botNames=['Александр Пушкин','Лев Толстой','Антон Чехов'];
+const botNames=['Зинедин Зидан','Роналдиньо','Роналдо'];
 let socket,room,selected=null,retry=1000,stats=null,names={},photos={},showStats=false,format=3,profileFormat='all';
 const send=c=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(c));};
 const move=action=>{if(!animating&&room?.game&&!room.game.paused)send({kind:inTraining?'trainingMove':'move',revision:room.game.revision,action});};
