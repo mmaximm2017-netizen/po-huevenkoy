@@ -22,3 +22,36 @@ describe('realtime',()=>{
  it('broadcasts individualized state without deck contents',async()=>{const {hub}=setup(),a=peer(),b=peer(),c=peer();for(const [i,p] of [a,b,c].entries())await hub.connect(p.p,await signed(i+1),now);await hub.receive(a.p,JSON.stringify({kind:'roster',seats:['1','2','3'].map(id=>({id,bot:false}))}),now);await hub.receive(a.p,JSON.stringify({kind:'start',timer:null}),now);const av=a.messages.at(-1).room,bv=b.messages.at(-1).room;expect(av.actor).not.toBe(bv.actor);expect(av.game).not.toHaveProperty('deck');expect(bv.game).not.toHaveProperty('stacks');});
  it('limits request rate',async()=>{const {hub}=setup(),a=peer();await hub.connect(a.p,await signed(1),now);for(let i=0;i<13;i++)await hub.receive(a.p,'{"kind":"view"}',now);expect(a.messages.at(-1).error).toBe('Rate or size limit');});
 });
+
+describe('hibernation scheduling',()=>{
+ it('restores authenticated connection without a new login',async()=>{
+ const {hub,repo}=setup(),a=peer();await hub.connect(a.p,await signed(1),now);
+ const state=hub.snapshot(a.p);expect(state).not.toBeNull();
+ const restored=new RealtimeHub(repo,token),b=peer();restored.restore(b.p,state!);
+ await restored.receive(b.p,'{"kind":"view"}',now+1000);
+ expect(b.messages.some(m=>m.type==='result')).toBe(true);
+ expect((await repo.read()).service.room.online).toContain('1');
+ await restored.disconnect(b.p,now+2000);expect((await repo.read()).service.room.online).not.toContain('1');
+ });
+ it('does not schedule idle polling in an empty lobby',async()=>{
+ const {hub}=setup();expect(await hub.nextWake(now)).toBeNull();
+ const a=peer();await hub.connect(a.p,await signed(1),now);
+ expect(await hub.nextWake(now)).toBe(now+3600000);
+ });
+ it('schedules the game deadline for a human-only room',async()=>{
+ const {hub,repo}=setup(),a=peer(),b=peer(),c=peer();
+ for(const [i,p] of [a,b,c].entries())await hub.connect(p.p,await signed(i+1),now);
+ await hub.receive(a.p,JSON.stringify({kind:'roster',seats:['1','2','3'].map(id=>({id,bot:false}))}),now);
+ await hub.receive(a.p,JSON.stringify({kind:'start',timer:30}),now);
+ expect(await hub.nextWake(now)).toBe(now+30000);
+ await hub.tick(now+30000);expect((await repo.read()).service.room.session?.paused).toBe(true);
+ });
+ it('schedules bot planning and then the actual queued decision',async()=>{
+ const {hub,repo}=setup(),a=peer();await hub.connect(a.p,await signed(1),now);
+ await hub.receive(a.p,JSON.stringify({kind:'trainingStart',count:3,debug:false,replace:false}),now);
+ expect(await hub.nextWake(now)).toBe(now+1);
+ await hub.tick(now+1);
+ const s=(await repo.read()).training['1'].session;
+ expect(await hub.nextWake(now+1)).toBe(s.queue[0]?.dueAt??now+3600000);
+ });
+});
