@@ -68,14 +68,14 @@ function render(){
  if(g.finalRecipient!==null&&a>=0&&g.sizes[a]>0)button(actions,g.pendingDraw||g.sizes.every(n=>n===0)?'Подтвердить ничью':'Признать поражение',()=>move({kind:'confirm'}));
  }
  if(g.mode==='two'){
- $('trump').classList.toggle('spade-outline',g.trump==='spades');$('trump').textContent=g.trump?'Козырь '+suits[g.trump]:'Без козыря';
+ $('trump').classList.toggle('spade-outline',g.trump==='spades');$('trump').append(node('div','trump-label',g.trump?'Козырь':'Без козыря'));if(g.trump){const mark=node('div','trump-symbol',suits[g.trump]);mark.classList.toggle('red-trump',g.trump==='hearts'||g.trump==='diamonds');$('trump').append(mark);}const remaining=(g.sizes??[]).reduce((sum,n)=>sum+n,0);$('trump').append(node('div','remaining-cards','Карт: '+remaining));
  if(g.pendingDiscard){cards.append(node('div','discard-notice','Отбой'));if(turn&&g.pendingDefeat===null&&!g.paused)$('status').textContent='Отбой. Начните новый круг любой картой';}else g.table.forEach((c,i)=>cards.append(card(c,()=>{if(turn&&selected!==null){two('play',selected);selected=null;}else if(turn&&i===0)two('take');})));
  sortedHand(g.own,g.trump).forEach(({c,i})=>{const b=card(c,()=>{if(!turn)return;if(selected===i){two('play',i);selected=null;}else{selected=i;render();}});b.dataset.handIndex=String(i);if(selected===i)b.classList.add('selected');if(turn)drag(b,()=>two('play',i),el=>!!el?.closest('#table'));appendHandCard(hand,c,b);});
  $('table').onclick=e=>{if(turn&&selected!==null&&!e.target.closest('button')){two('play',selected);selected=null;}};
  if(a>=0&&g.pendingDefeat===a)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
  }
  if(g.mode==='penalty'&&g.awaiting.includes(a)){(g.phase===2?sortedHand(g.own,g.trump):g.own.map((c,i)=>({c,i}))).forEach(({c,i})=>appendHandCard(hand,c,card(c,()=>move({kind:'penalty',index:i})),g.phase===2));button(actions,'Не давать карту',()=>move({kind:'penalty',index:null}));}
- if(a>=0&&(g.mode==='one'||g.phaseOneClosing||g.sizes?.[a]>0)){const canChallenge=g.mode!=='penalty'&&!!g.last&&g.last.actor!==a&&!g.paused;const challenge=button(actions,'Дать по хуёвенькой',()=>move({kind:'challenge'}),!canChallenge);challenge.id='challenge';}
+ if(a>=0&&(g.mode==='one'||g.phaseOneClosing||(g.mode==='two'?g.active?.includes(a)??g.sizes?.[a]>0:g.sizes?.[a]>0))){const canChallenge=g.mode!=='penalty'&&!!g.last&&g.last.actor!==a&&!g.paused;const challenge=button(actions,'Дать по хуёвенькой',()=>move({kind:'challenge'}),!canChallenge);challenge.id='challenge';}
  if(!inTraining&&a>=0&&(g.mode==='one'||g.sizes?.[a]>0))button(actions,'💬',()=>{chatPanel.hidden=!chatPanel.hidden;});else chatPanel.hidden=true;
  if(inTraining){if(training.debug||g.paused)trainingControls(actions);else{const menu=node('details','game-menu');menu.append(node('summary','','⋯'));const panel=node('div','game-menu-panel');trainingControls(panel);menu.append(panel);actions.append(menu);}return;}
  if(g.paused){if(admin)button(actions,'Продолжить',()=>send({kind:'resume'}));if(a>=0||admin)button(actions,'Завершить',()=>send({kind:'terminate'}));}
