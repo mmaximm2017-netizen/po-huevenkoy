@@ -206,7 +206,7 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 /* Four seats need three vertical rows: fit the available viewport. */
 @media(orientation:portrait){
  #game[data-count="4"]:has(#deck .deck-back),#game[data-count="4"]:has(#opponents .seat .card){
- --card-w:clamp(38px,min(15vw,calc((100dvh - 365px)/4.2)),86px);
+ --card-w:clamp(54px,17.2vw,100px);
  gap:4px;padding:6px 4px;
  }
  #game[data-count="4"] #opponents{gap:0;grid-template-rows:auto minmax(0,1fr) auto}
@@ -285,3 +285,5 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
  #game[data-phase="two"] #trump{position:absolute;top:8px;left:10px;font-size:12px}
  #game[data-phase="two"] #hand.hand-fan{padding-top:8px}
 }
+
+@media(orientation:portrait){#game[data-phase="one"][data-count="4"]:not([hidden]) #opponents .seat>.card,#game[data-phase="one"][data-count="4"]:not([hidden]) #table .card{width:17.2vw;min-width:17.2vw;height:24.08vw;max-width:none;flex-shrink:0}}
