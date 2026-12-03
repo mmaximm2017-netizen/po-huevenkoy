@@ -18,6 +18,13 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await page.locator('#hand .card').nth(1).click();
  await page.getByRole('button',{name:'Положить карту',exact:true}).click();
  expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'move',revision:1,action:{kind:'two',action:{kind:'play',index:1}}});
+ const source=await page.locator('#hand .card').first().boundingBox();
+ const target=await page.locator('#table').boundingBox();
+ await page.mouse.move(source.x+source.width/2,source.y+source.height/2);
+ await page.mouse.down();
+ await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:12});
+ await page.mouse.up();
+ expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'move',revision:1,action:{kind:'two',action:{kind:'play',index:0}}});
  expect(errors).toEqual([]);
  });
 }
