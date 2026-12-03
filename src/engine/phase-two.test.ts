@@ -11,6 +11,21 @@ describe('phase two',()=>{
  it('records incorrect beat without blocking',()=>{let s=applyPhaseTwo(fixture(),0,{kind:'play',index:0});s=applyPhaseTwo(s,1,{kind:'play',index:1});expect(s.last?.violation).toBe(true);});
  it('takes bottom and records avoidable take',()=>{let s=applyPhaseTwo(fixture(),0,{kind:'play',index:0});s=applyPhaseTwo(s,1,{kind:'play',index:0});s=applyPhaseTwo(s,2,{kind:'take'});expect(s.last?.violation).toBe(true);expect(s.hands[2].at(-1)?.rank).toBe(6);expect(s.table[0].rank).toBe(7);});
  it('retains threshold after player exits',()=>{const f=fixture();f.hands[0].pop();const s=applyPhaseTwo(f,0,{kind:'play',index:0});expect(s.threshold).toBe(3);expect(s.hands[0]).toHaveLength(0);});
- it('requires final defeat confirmation',()=>{const f=fixture();f.hands[0].pop();f.hands[1]=[];f.threshold=2;const s=applyPhaseTwo(f,0,{kind:'play',index:0});expect(s.pendingDefeat).toBe(2);expect(()=>applyPhaseTwo(s,2,{kind:'play',index:0})).toThrow();});
+ it('requires final defeat confirmation',()=>{const f=fixture();f.hands[0].pop();f.hands[1]=[];f.threshold=2;let s=applyPhaseTwo(f,0,{kind:'play',index:0});expect(s.pendingDefeat).toBeNull();s=applyPhaseTwo(s,2,{kind:'play',index:0});expect(s.pendingDefeat).toBe(2);expect(()=>applyPhaseTwo(s,2,{kind:'play',index:0})).toThrow();});
  it('blocks empty table take and out of turn',()=>{expect(()=>applyPhaseTwo(fixture(),0,{kind:'take'})).toThrow();expect(()=>applyPhaseTwo(fixture(),1,{kind:'play',index:0})).toThrow();});
+});
+
+describe('exit only after discard',()=>{
+ const four=():PhaseTwo=>({...fixture(),hands:[[{rank:6,suit:'clubs'}],[{rank:7,suit:'clubs'},{rank:10,suit:'hearts'}],[{rank:8,suit:'hearts'}],[{rank:8,suit:'clubs'},{rank:11,suit:'hearts'}]],threshold:4,active:[0,1,2,3]});
+ for(const action of [{kind:'play',index:0},{kind:'take'}] as const)it('returns turn to empty hand after '+action.kind,()=>{
+ let s=four();s=applyPhaseTwo(s,0,{kind:'play',index:0});s=applyPhaseTwo(s,1,{kind:'play',index:0});s=applyPhaseTwo(s,2,{kind:'take'});s=applyPhaseTwo(s,3,action);
+ expect(s.active).toEqual([0,1,2,3]);expect(s.turn).toBe(action.kind==='take'?1:0);expect(s.pendingDefeat).toBeNull();
+ if(s.table.length){s=applyPhaseTwo(s,0,{kind:'take'});expect(s.hands[0]).toHaveLength(1);}
+ });
+ it('eliminates two empty hands at discard commit',()=>{
+ let s=four();s.hands[2]=[{rank:8,suit:'clubs'}];s.hands[3][0]={rank:9,suit:'clubs'};
+ for(let i=0;i<4;i++)s=applyPhaseTwo(s,i,{kind:'play',index:0});
+ expect(s.pendingDiscard).toBe(true);expect(s.threshold).toBe(4);
+ s=applyPhaseTwo(s,3,{kind:'play',index:0});expect(s.active).toEqual([1,3]);expect(s.threshold).toBe(2);
+ });
 });
