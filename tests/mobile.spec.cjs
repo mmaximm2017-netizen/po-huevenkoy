@@ -38,3 +38,27 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  expect(errors).toEqual([]);
  });
 }
+
+for(const viewport of [{width:393,height:740},{width:740,height:393}]){
+ test('lobby '+viewport.width+'x'+viewport.height,async({page})=>{
+ await page.setViewportSize(viewport);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('https://telegram.org/**',r=>r.fulfill({body:'',contentType:'application/javascript'}));
+ await page.addInitScript(()=>{
+ window.Telegram={WebApp:{initData:'test',initDataUnsafe:{user:{id:1}},ready(){},expand(){}}};
+ window.sent=[];window.WebSocket=class{static OPEN=1;readyState=1;constructor(){window.mockSocket=this;setTimeout(()=>this.onopen?.(),0);}send(s){window.sent.push(JSON.parse(s));}};
+ });
+ await page.goto('http://127.0.0.1:8080');
+ await page.waitForFunction(()=>window.mockSocket?.onmessage);
+ await page.evaluate(()=>window.mockSocket.onmessage({data:JSON.stringify({type:'state',room:{actor:0,creator:'1',seats:[{id:'1',online:true},{id:'2',online:false},{id:'bot-0',bot:true}],game:null},names:{'2':'Друг'}})}));
+ await expect(page.locator('#lobby')).toBeVisible();
+ await expect(page.locator('.lobby-member')).toHaveCount(3);
+ await expect(page.locator('.member-state.ready')).toHaveCount(2);
+ await expect(page.locator('.logo-fan span')).toHaveCount(4);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.locator('#lobby-controls select').selectOption('60');
+ await page.getByRole('button',{name:'Начать партию',exact:true}).click();
+ expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'start',timer:60});
+ expect(errors).toEqual([]);
+ });
+}
