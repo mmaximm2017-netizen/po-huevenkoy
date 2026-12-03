@@ -12,7 +12,7 @@ function connect(){
  socket.onopen=()=>send({kind:'auth',initData:tg.initData});
  socket.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
  if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
- if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;room=m.room;if(m.ratings)stats=m;render();}
+ if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;room=m.room;if(m.ratings)stats=m;render();animateAction(previous,room);}
  };
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
@@ -68,3 +68,19 @@ function drag(b,drop,accept){
  });
 }
 connect();
+
+function animateAction(previous,next){
+ const g=next?.game,p=previous?.game;
+ if(!g||!p||g.revision!==p.revision+1||!g.last||g.last.actor===next.actor)return;
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const last=g.last,seat=i=>document.querySelector('[data-target="'+i+'"]');
+ const center=$('cards'),source=last.kind==='draw'?$('deck'):last.kind==='take'?center:seat(last.actor);
+ const target=last.kind==='place'?seat(last.target):last.kind==='take'?seat(last.actor):center;
+ if(!source||!target||!last.card)return;
+ const a=source.getBoundingClientRect(),b=target.getBoundingClientRect();
+ const ghost=card(last.card);
+ Object.assign(ghost.style,{position:'fixed',left:a.left+a.width/2+'px',top:a.top+a.height/2+'px',transform:'translate(-50%,-50%)',pointerEvents:'none',zIndex:999});
+ document.body.append(ghost);
+ const animation=ghost.animate([{transform:'translate(-50%,-50%) scale(.85)',opacity:.95},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px)) scale(1)',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.7,.2,1)'});
+ animation.onfinish=()=>ghost.remove();animation.oncancel=()=>ghost.remove();
+}
