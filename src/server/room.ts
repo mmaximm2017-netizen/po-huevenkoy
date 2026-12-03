@@ -67,6 +67,7 @@ export function advanceBots(r:Room,now:number,random=Math.random):Room{
  if(!active(current)||current.session!.paused)return current;
  const planned=plan(current.session!,now,random);
  const session=tick(planned,now);
+ if(session===current.session)return current;
  const changed=session.game.revision!==current.session!.game.revision;
  return {...current,session,deadline:changed?deadlineFor(session.game,current.timer,now):current.deadline};
 }
