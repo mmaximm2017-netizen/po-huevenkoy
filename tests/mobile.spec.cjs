@@ -25,6 +25,10 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:12});
  await page.mouse.up();
  expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'move',revision:1,action:{kind:'two',action:{kind:'play',index:0}}});
+ await page.evaluate(()=>{const state={type:'state',room:{actor:0,creator:'1',seats:[{id:'1',online:true},{id:'2',online:true},{id:'3',online:true}],deadline:null,game:{mode:'two',revision:2,turn:0,paused:false,sizes:[3,1,2],own:[{rank:6,suit:'clubs'},{rank:9,suit:'hearts'},{rank:14,suit:'spades'}],table:[{rank:7,suit:'hearts'},{rank:8,suit:'hearts'}],trump:'hearts',pendingDiscard:false,pendingDefeat:null,last:{actor:1,kind:'play',card:{rank:8,suit:'hearts'}}}}};window.mockSocket.onmessage({data:JSON.stringify(state)});});
+ await expect(page.locator('#cards .card')).toHaveCount(2);
+ await expect(page.locator('body > .card')).toHaveCount(1);
+ await expect(page.locator('body > .card')).toHaveCount(0,{timeout:3000});
  expect(errors).toEqual([]);
  });
 }
