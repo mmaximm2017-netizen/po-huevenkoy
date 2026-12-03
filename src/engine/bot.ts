@@ -53,7 +53,11 @@ export function decide(o:Observation,m:BotMemory,random=Math.random):Decision|nu
   return decision({kind:'two',action:{kind:'take'}},'Взять нижнюю карту');
  }
  if(top&&random()<risk)return decision({kind:'two',action:{kind:'take'}},'Рискнуть взятием карты',true);
- const score=(i:number)=>o.own[i].rank+(o.own[i].suit===o.trump?20:0)+random()*2;
+ const score=(i:number)=>{
+  const card=o.own[i];
+  const rememberedHigher=m.seen.filter(c=>c.suit===card.suit&&c.rank>card.rank).length;
+  return card.rank+(card.suit===o.trump?20:0)-Math.min(3,rememberedHigher)*0.6+random()*2;
+ };
  const ranked=legal.map(i=>({i,score:score(i)})).sort((a,b)=>a.score-b.score);
  return decision({kind:'two',action:{kind:'play',index:ranked[0].i}},'Сохранить сильные карты',legal.length>1);
 }
