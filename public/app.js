@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 tg?.ready();tg?.expand();
+let adminData=null,adminOpen=false;
 let training=null,sharedRoom=null,inTraining=false;
 let socket,room,selected=null,retry=1000,stats=null,names={},photos={},showStats=false,format=3,profileFormat='all';
 const send=c=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(c));};
@@ -15,7 +16,7 @@ function connect(){
  if(m.type==='training'){training=m.training;if(!training){inTraining=false;room=sharedRoom;render();}return;}
  if(m.type==='chat'){if(inTraining)return;showMessage(m.actor,m.text);return;}
  if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
- if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);feedback(previous,room);}
+ if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);feedback(previous,room);}
  };
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
@@ -32,6 +33,7 @@ function render(){
  if(g?.mode==='finished')roster.append(node('h2','',name(room.seats[g.loser],g.loser)+' проиграл: '+g.points[g.loser]+' очков'));
  room.seats.forEach((s,i)=>roster.append(node('div','seat',name(s,i)+' · '+(s.online?'в сети':'не в сети'))));
  button(controls,'Рейтинг',()=>{showStats=!showStats;render();});if(showStats&&stats){renderStats(roster);}if(inTraining){trainingControls(controls);return;}
+ if(admin&&adminData){button(controls,'Управление',()=>{adminOpen=!adminOpen;render();});if(adminOpen)renderAdmin(roster);}
  button(controls,'Тренировка',()=>openTraining(controls));if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});});const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}controls.append(timer);button(controls,'Начать',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}));}
  return;
  }
@@ -183,4 +185,21 @@ function trainingControls(parent){
  hands.forEach((h,i)=>{if(!i)return;const row=node('div','debug-hand');row.append(node('span','','Бот '+i));h.forEach(c=>row.append(card(c)));details.append(row);});
  for(const l of (training.details?.log??[]).slice(-20))details.append(node('div','history-row',l.revision+' · '+(l.actor?'Бот '+l.actor:'Вы')+' · '+l.reason));
  parent.append(details);
+}
+
+function renderAdmin(parent){
+ const panel=node('section','admin-panel');panel.append(node('h3','','Участники'));
+ for(const id of adminData.allowlist){
+ const row=node('div','stat-row');row.append(node('span','',(names[id]||id)+' · '+id));
+ if(id!==sharedRoom.creator)button(row,'Удалить',()=>{if(confirm('Закрыть доступ игроку?'))send({kind:'access',target:id,enabled:false});});
+ panel.append(row);
+ }
+ const form=node('form','admin-add'),input=node('input');input.placeholder='Telegram ID';input.inputMode='numeric';input.required=true;
+ const add=node('button','','Добавить');add.type='submit';form.append(input,add);
+ form.onsubmit=e=>{e.preventDefault();const id=input.value.trim();if(!/^[1-9][0-9]{0,15}$/.test(id))return;send({kind:'access',target:id,enabled:true});input.value='';};panel.append(form);
+ panel.append(node('h3','','Рейтинг'));
+ for(const format of [3,4])button(panel,'Сбросить рейтинг: '+format,()=>{if(confirm('Сбросить рейтинг и число партий текущего периода? История сохранится.'))send({kind:'reset',format});});
+ panel.append(node('h3','','Результаты партий'));
+ for(const g of adminData.games){const row=node('div','stat-row');row.append(node('span','',new Date(g.date).toLocaleDateString('ru-RU')+' · '+(names[g.loser]||g.loser)+' · '+g.points+' очков'));button(row,'Аннулировать',()=>{if(confirm('Аннулировать результат партии?'))send({kind:'annul',gameId:g.id});});panel.append(row);}
+ parent.append(panel);
 }
