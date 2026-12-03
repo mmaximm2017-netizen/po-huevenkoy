@@ -1,0 +1,24 @@
+import {describe,it,expect} from 'vitest';
+import {RealtimeHub,type Peer} from './realtime';
+import {Repository,MemoryStorage,type Database} from './storage';
+import {createService} from './service';
+const now=1800000000000,token='test-token';
+async function signed(id:number){
+ const p=new URLSearchParams({auth_date:String(now/1000),user:JSON.stringify({id,first_name:'Player'})});
+ const enc=new TextEncoder();
+ async function sign(key:Uint8Array<ArrayBuffer>,message:string){const k=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign']);return new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(message)));}
+ const hash=await sign(await sign(enc.encode('WebAppData'),token),'auth_date='+now/1000+'\nuser='+p.get('user'));
+ p.set('hash',Array.from(hash,x=>x.toString(16).padStart(2,'0')).join(''));return p.toString();
+}
+function setup(){
+ const repo=new Repository(new MemoryStorage(),():Database=>({version:1,service:createService('1',['2','3']),training:{}}));
+ return {repo,hub:new RealtimeHub(repo,token)};
+}
+function peer(){const messages:any[]=[],closed:number[]=[];const p:Peer={send:s=>messages.push(JSON.parse(s)),close:c=>closed.push(c)};return {p,messages,closed};}
+describe('realtime',()=>{
+ it('rejects unauthorized connections',async()=>{const {hub}=setup();await expect(hub.connect(peer().p,await signed(9),now)).rejects.toThrow();});
+ it('preserves presence until last connection closes',async()=>{const {hub,repo}=setup(),a=peer(),b=peer();await hub.connect(a.p,await signed(1),now);await hub.connect(b.p,await signed(1),now);await hub.disconnect(a.p,now);expect((await repo.read()).service.room.online).toContain('1');await hub.disconnect(b.p,now);expect((await repo.read()).service.room.online).not.toContain('1');});
+ it('rejects client-controlled presence',async()=>{const {hub,repo}=setup(),a=peer();await hub.connect(a.p,await signed(1),now);await hub.receive(a.p,JSON.stringify({kind:'presence',connected:false}),now);expect(a.messages.some(m=>m.type==='error')).toBe(true);expect((await repo.read()).service.room.online).toContain('1');});
+ it('broadcasts individualized state without deck contents',async()=>{const {hub}=setup(),a=peer(),b=peer(),c=peer();for(const [i,p] of [a,b,c].entries())await hub.connect(p.p,await signed(i+1),now);await hub.receive(a.p,JSON.stringify({kind:'roster',seats:['1','2','3'].map(id=>({id,bot:false}))}),now);await hub.receive(a.p,JSON.stringify({kind:'start',timer:null}),now);const av=a.messages.at(-1).room,bv=b.messages.at(-1).room;expect(av.actor).not.toBe(bv.actor);expect(av.game).not.toHaveProperty('deck');expect(bv.game).not.toHaveProperty('stacks');});
+ it('limits request rate',async()=>{const {hub}=setup(),a=peer();await hub.connect(a.p,await signed(1),now);for(let i=0;i<13;i++)await hub.receive(a.p,'{"kind":"view"}',now);expect(a.messages.at(-1).error).toBe('Rate or size limit');});
+});
