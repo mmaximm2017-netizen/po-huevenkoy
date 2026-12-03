@@ -34,7 +34,7 @@ export function challengeTwo(previous: PhaseTwo, accuser: number): PenaltyState 
  if (!activePlayers(s).includes(accuser)) throw Error('Eliminated player');
  const offender = last.violation ? last.actor : accuser;
  s.hands[offender].push(...s.table);
- s.table = []; s.pendingDiscard = false; s.pendingDefeat = null; s.last = null;
+ s.table = []; s.pendingDiscard = false; s.pendingDefeat = null; s.pendingDraw=false; s.last = null;
  return {phase:2,state:s,penalty:{offender,accuser,accused:last.actor,reason:!last.violation?'Нарушения не было':last.kind==='take'?'Взял нижнюю карту, хотя мог побить верхнюю':'Не побил верхнюю карту по правилам',correct:last.violation,awaiting:s.hands.flatMap((h,i)=>i!==offender&&h.length?[i]:[])}};
 }
 export function respondPenalty(previous: PenaltyState, actor: number, index: number | null): PenaltyState {
