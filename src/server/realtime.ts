@@ -79,7 +79,9 @@ export class RealtimeHub{
  const training={...db.training};
  for(const id of new Set([...this.clients.values()].map(c=>c.id))){
  const save=training[id];if(!save||!db.service.room.allowlist.includes(id)||save.session.paused||save.session.game.mode==='finished')continue;
- const session=tick(plan(save.session,now),now);if(session!==save.session)training[id]={...save,session,savedAt:now};
+ const shared=db.service.room;
+ const occupied=shared.session&&shared.session.game.mode!=='finished'&&shared.seats.some(s=>!s.bot&&s.id===id);
+ const session=occupied?pause(save.session,true):tick(plan(save.session,now),now);if(session!==save.session)training[id]={...save,session,savedAt:now};
  }
  return {db:{...db,training,service:botTick(db.service,now)},result:null};
  });
