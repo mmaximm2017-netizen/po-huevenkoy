@@ -3,29 +3,31 @@ const tg=window.Telegram?.WebApp;
 tg?.ready();tg?.expand();
 let adminData=null,adminOpen=false;
 let training=null,sharedRoom=null,inTraining=false;
+let visualQueue=Promise.resolve(),animating=false;
 let socket,room,selected=null,retry=1000,stats=null,names={},photos={},showStats=false,format=3,profileFormat='all';
 const send=c=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(c));};
-const move=action=>{if(room?.game&&!room.game.paused)send({kind:inTraining?'trainingMove':'move',revision:room.game.revision,action});};
+const move=action=>{if(!animating&&room?.game&&!room.game.paused)send({kind:inTraining?'trainingMove':'move',revision:room.game.revision,action});};
 const one=(kind,target)=>move({kind:'one',action:{kind,...(target===undefined?{}:{target})}});
 const two=(kind,index)=>move({kind:'two',action:{kind,...(index===undefined?{}:{index})}});
 function connect(){
  if(!tg?.initData){$('connection').textContent='Откройте игру в Telegram';return;}
  socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
  socket.onopen=()=>send({kind:'auth',initData:tg.initData});
- socket.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
+ socket.onmessage=e=>{visualQueue=visualQueue.then(async()=>{let m;try{m=JSON.parse(e.data);}catch{return;}
  if(m.type==='invitation'){showInvitation();return;}
  if(m.type==='training'){training=m.training;if(!training){inTraining=false;room=sharedRoom;render();}return;}
  if(m.type==='chat'){if(inTraining)return;showMessage(m.actor,m.text);return;}
  if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
  if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(previous?.game?.revision!==room?.game?.revision||previous?.game?.mode!==room?.game?.mode)selected=null;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.notificationPreferences)for(const [k,v] of Object.entries(m.notificationPreferences)){if(notificationInputs[k])notificationInputs[k].checked=v;}
- if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);feedback(previous,room);}
- };
+ if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;await animateAction(previous,room);render();feedback(previous,room);}
+ }).catch(()=>{animating=false;render();});};
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function button(parent,label,fn,disabled=false){const b=node('button','',label);b.type='button';b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
 const suits={clubs:'♣',diamonds:'♦',hearts:'♥',spades:'♠'},ranks={11:'В',12:'Д',13:'К',14:'Т'};
 function card(c,fn){const b=node('button','card'+(!c?' back':(['hearts','diamonds'].includes(c.suit)?' red':'')));b.type='button';if(c){b.append(node('span','rank',String(ranks[c.rank]??c.rank)),node('span','suit',suits[c.suit]));b.setAttribute('aria-label',(ranks[c.rank]??c.rank)+' '+suits[c.suit]);}else b.textContent='◆';if(fn)b.onclick=fn;return b;}
+function cardWord(n){return n%100>=11&&n%100<=14?'карт':n%10===1?'карта':n%10>=2&&n%10<=4?'карты':'карт';}
 function name(s,i){return s.bot?'Бот '+(i+1):s.id===room.seats[room.actor]?.id?'Вы':(names[s.id]||'Игрок '+(i+1));}
 function render(){
  if(!room)return;
@@ -43,7 +45,8 @@ function render(){
  const opponents=$('opponents'),cards=$('cards'),hand=$('hand'),deck=$('deck'),actions=$('actions');
  for(const el of [opponents,cards,hand,deck,actions,$('trump')])el.replaceChildren();
  const turn=g.turn===a&&a>=0&&!g.paused;
- room.seats.forEach((s,i)=>{const el=node('div','seat'+(g.turn===i?' turn':''));el.dataset.target=String(i);el.append(avatar(s,i));el.append(node('div','name',name(s,i)),node('div','',String(g.sizes?.[i]??0)+' карт'));if(g.mode==='one'||g.mode==='penalty'&&g.phase===1){const top=g.tops?.[i];if(top)el.append(card(top,()=>{if(g.mode==='one'&&turn){if(g.held)one('place',i);else if(i===a)one('takeOwn');}}));else if(i===a&&g.mode==='one'&&g.held&&turn)button(el,'Положить',()=>one('place',i));}opponents.append(el);});
+ $('game').dataset.count=String(room.seats.length);
+ room.seats.forEach((s,i)=>{const el=node('div','seat'+(g.turn===i?' turn':''));el.dataset.target=String(i);el.dataset.position=String((i-(a<0?0:a)+room.seats.length)%room.seats.length);el.append(avatar(s,i));el.append(node('div','name',name(s,i)),node('div','',String(g.sizes?.[i]??0)+' '+cardWord(g.sizes?.[i]??0)));if(g.mode==='one'||g.mode==='penalty'&&g.phase===1){const top=g.tops?.[i];if(top)el.append(card(top,()=>{if(g.mode==='one'&&turn){if(g.held)one('place',i);else if(i===a)one('takeOwn');}}));else if(i===a&&g.mode==='one'&&g.held&&turn)button(el,'Положить',()=>one('place',i));}opponents.append(el);});
  $('status').textContent=g.paused?'Партия приостановлена':g.mode==='penalty'?'Штраф':turn?'Ваш ход':g.turn===undefined?'Ожидание':'Ход: '+name(room.seats[g.turn],g.turn);
  if(g.mode==='one'){
  if(g.deckCount){deck.append(card(null,()=>{if(turn&&!g.held)one('draw');}),node('div','',String(g.deckCount)));}
@@ -78,20 +81,23 @@ function drag(b,drop,accept){
  b.addEventListener('pointermove',onmove);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',cleanup);
  });
 }
-function animateAction(previous,next){
+async function animateAction(previous,next){
  const g=next?.game,p=previous?.game;
- if(!g||!p||g.revision!==p.revision+1||!g.last||g.last.actor===next.actor)return;
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(!g||!p||g.revision!==p.revision+1||!g.last||g.mode==='penalty'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const last=g.last,seat=i=>document.querySelector('[data-target="'+i+'"]');
- const center=$('cards'),source=last.kind==='draw'?$('deck'):last.kind==='take'?center:seat(last.actor);
+ const center=$('cards'),source=last.kind==='draw'?$('deck'):last.kind==='take'?(center.querySelector('.card')||center):seat(last.actor);
  const target=last.kind==='place'?seat(last.target):last.kind==='take'?seat(last.actor):center;
  if(!source||!target||!last.card)return;
  const a=source.getBoundingClientRect(),b=target.getBoundingClientRect();
  const ghost=card(last.card);
+ animating=true;$('game').classList.add('animating');
+ document.querySelectorAll('#opponents .seat').forEach(el=>el.classList.toggle('turn',Number(el.dataset.target)===last.actor));
  Object.assign(ghost.style,{position:'fixed',left:a.left+a.width/2+'px',top:a.top+a.height/2+'px',transform:'translate(-50%,-50%)',pointerEvents:'none',zIndex:999});
  document.body.append(ghost);
- const animation=ghost.animate([{transform:'translate(-50%,-50%) scale(.85)',opacity:.95},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px)) scale(1)',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.7,.2,1)'});
- animation.onfinish=()=>ghost.remove();animation.oncancel=()=>ghost.remove();
+ try{
+ await ghost.animate([{transform:'translate(-50%,-50%) '+(last.kind==='draw'?'rotateY(85deg)':'scale(.85)')},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px)) scale(1)'}],{duration:700,easing:'cubic-bezier(.2,.7,.2,1)',fill:'forwards'}).finished;
+ if(g.pendingDiscard&&!p.pendingDiscard){await Promise.all([...center.querySelectorAll('.card'),ghost].map(el=>el.animate([{opacity:1},{opacity:0,scale:.6}],{duration:300,fill:'forwards'}).finished));}
+ }finally{ghost.remove();animating=false;$('game').classList.remove('animating');}
 }
 
 function renderStats(parent){
