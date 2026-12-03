@@ -158,3 +158,8 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 #game:has(.suit-row){grid-template-rows:minmax(115px,1fr) auto auto auto}
 @media(orientation:portrait){#game:has(.suit-row) #opponents .seat .avatar{width:30px;height:30px}.suit-row-cards{--w:clamp(38px,10vw,58px)}}
 @media(orientation:landscape) and (max-height:500px){#game:has(.suit-row){grid-template-rows:minmax(85px,1fr) auto auto auto}.suit-row-cards{--w:34px}}
+
+/* Original printable deck faces; retain accessible labels and interaction. */
+.card.original-face{background-color:white;background-size:100% 100%;background-repeat:no-repeat;background-position:center;border:0;border-radius:5px}
+.card.original-face > span{opacity:0}
+.card.original-face::before,.card.original-face::after{content:none!important}
