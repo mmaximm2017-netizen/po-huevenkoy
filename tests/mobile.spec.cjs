@@ -18,7 +18,10 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  const seats=await page.locator('#opponents .seat').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}));
  expect(seats[0].y).toBeGreaterThan(seats[1].y);expect(seats[0].y).toBeGreaterThan(seats[2].y);expect(seats[1].x).toBeLessThan(seats[0].x);expect(seats[2].x).toBeGreaterThan(seats[0].x);
- await expect(page.locator('#hand .card')).toHaveText(['6♣','Т♠','9♥']);
+ await expect(page.locator('#hand .card img')).toHaveCount(3);
+ expect(await page.locator('#hand .card img').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src')))).toEqual(['/deck/clubs-6.png','/deck/spades-14.png','/deck/hearts-9.png']);
+ await expect.poll(()=>page.locator('#hand .card img').evaluateAll(imgs=>imgs.every(i=>i.complete&&i.naturalWidth>0))).toBe(true);
+ await expect(page.locator('#hand .card .pip-field,#hand .card .court-figure')).toHaveCount(0);
  await expect(page.locator('#challenge')).toBeEnabled();
  await page.locator('#hand .card').nth(1).click();
  await page.locator('#cards .card').first().click();
@@ -56,6 +59,9 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await expect(page.locator('.member-state.ready')).toHaveCount(2);
  await expect(page.locator('.logo-fan span')).toHaveCount(4);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.locator('#lobby-controls select').selectOption('60');
+ await expect(page.getByRole('button',{name:'Начать партию',exact:true})).toBeDisabled();
+ await page.evaluate(()=>window.mockSocket.onmessage({data:JSON.stringify({type:'state',room:{actor:0,creator:'1',seats:[{id:'1',online:true},{id:'2',online:true},{id:'bot-0',bot:true}],game:null}})}));
  await page.locator('#lobby-controls select').selectOption('60');
  await page.getByRole('button',{name:'Начать партию',exact:true}).click();
  expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'start',timer:60});
