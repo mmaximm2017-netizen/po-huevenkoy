@@ -13,7 +13,6 @@ export type ClientState={name:string;id:string;window:number;requests:number;exp
 type Client=ClientState&{peer:Peer};
 export class RealtimeHub{
  private clients=new Map<Peer,Client>();
- private invitations=new Map<string,number>();
  private tail:Promise<unknown>=Promise.resolve();
  constructor(private repo:Repository,private token:string){}
  snapshot(peer:Peer):ClientState|null{const c=this.clients.get(peer);if(!c)return null;const {peer:_,...state}=c;return state;}
@@ -51,9 +50,7 @@ export class RealtimeHub{
  if(raw?.kind==='invite'){
  const db=await this.repo.read(),target=raw.target;
  if(c.id!==db.service.room.creator||typeof target!=='string'||target===c.id||!db.service.room.allowlist.includes(target))throw Error('Forbidden');
- const lastInvite=this.invitations.get(target);
- if(lastInvite!==undefined&&now-lastInvite<60000)throw Error('Invitation cooldown');
- this.invitations.set(target,now);
+ await this.repo.transact(db=>{const last=db.invitationTimes?.[target];if(last!==undefined&&now-last<60000)throw Error('Invitation cooldown');return {db:{...db,invitationTimes:{...db.invitationTimes,[target]:now}},result:null};});
  for(const recipient of this.clients.values())if(recipient.id===target)try{recipient.peer.send(JSON.stringify({type:'invitation'}));}catch{}
  await this.notify([{id:target,kind:'invite',text:'Вас приглашают в игровую комнату.'}]);return;
  }
