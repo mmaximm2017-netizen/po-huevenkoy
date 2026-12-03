@@ -40,6 +40,7 @@ export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction)
  const s:PhaseTwo=structuredClone(state);
  s.active=[...activePlayers(state)];
  if(s.pendingDiscard){s.discarded.push(...s.table);s.table=[];s.pendingDiscard=false;s.active=s.active.filter(i=>s.hands[i].length);s.threshold=activeCount(s);}
+ if(!s.active.includes(actor))throw Error('Eliminated player');
  const hand=s.hands[actor],top=s.table.at(-1);
  if(action.kind==='play'){
   if(!Number.isInteger(action.index)||action.index<0||action.index>=hand.length) throw Error('Invalid card');
@@ -47,7 +48,7 @@ export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction)
   s.last={actor,kind:'play',card,violation:top!==undefined&&!beats(card,top,s.trump)};
   s.table.push(card);
   s.pendingDiscard=s.table.length===s.threshold;
-  if(s.pendingDiscard){const remaining=s.active.filter(i=>s.hands[i].length);s.turn=hand.length?actor:remaining.find(i=>i>actor)??remaining[0]??actor;if(remaining.length===1)s.pendingDefeat=remaining[0];if(!remaining.length){s.pendingDefeat=actor;s.pendingDraw=true;}}else s.turn=nextActive(s,actor);
+  if(s.pendingDiscard){const remaining=s.active.filter(i=>s.hands[i].length);s.turn=hand.length?actor:Array.from({length:s.hands.length},(_,k)=>(actor+k+1)%s.hands.length).find(i=>remaining.includes(i))??actor;if(remaining.length===1)s.pendingDefeat=remaining[0];if(!remaining.length){s.pendingDefeat=actor;s.pendingDraw=true;}}else s.turn=nextActive(s,actor);
  }else if(action.kind==='take'){
   if(!top) throw Error('Empty table: '+JSON.stringify({actor,active:s.active,sizes:s.hands.map(h=>h.length),threshold:s.threshold,previousDiscard:state.pendingDiscard}));
   const violation=hand.some(card=>beats(card,top,s.trump));
