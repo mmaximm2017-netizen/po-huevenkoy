@@ -42,7 +42,7 @@ export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction)
   s.pendingDiscard=s.table.length===s.threshold;
   if(s.pendingDiscard){const remaining=s.active.filter(i=>s.hands[i].length);s.turn=hand.length?actor:remaining.find(i=>i>actor)??remaining[0]??actor;if(remaining.length===1)s.pendingDefeat=remaining[0];}else s.turn=nextActive(s,actor);
  }else if(action.kind==='take'){
-  if(!top) throw Error('Empty table');
+  if(!top) throw Error('Empty table: '+JSON.stringify({actor,active:s.active,sizes:s.hands.map(h=>h.length),threshold:s.threshold,previousDiscard:state.pendingDiscard}));
   const violation=hand.some(card=>beats(card,top,s.trump));
   const card=s.table.shift()!;
   hand.push(card);s.last={actor,kind:'take',card,violation};
