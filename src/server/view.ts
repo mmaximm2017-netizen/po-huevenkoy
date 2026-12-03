@@ -17,5 +17,5 @@ export function roomView(r:Room,id:string){
   return {...base,game:{...common,mode:'one',turn:s.turn,tops:s.stacks.map(h=>h.at(-1)??null),sizes:s.stacks.map(h=>h.length),deckCount:s.deck.length,held:s.held?{...s.held}:null,last:s.last?{actor:s.last.actor,kind:s.last.kind,card:s.last.card,target:s.last.target}:null,finalRecipient:s.finalRecipient}};
  }
  const s=g.state;
- return {...base,game:{...common,mode:'two',turn:s.turn,sizes:s.hands.map(h=>h.length),own:actor>=0?structuredClone(s.hands[actor]):[],table:structuredClone(s.table),trump:s.trump,threshold:s.threshold,pendingDiscard:s.pendingDiscard,pendingDefeat:s.pendingDefeat,last:s.last?{actor:s.last.actor,kind:s.last.kind,card:s.last.card}:null}};
+ return {...base,game:{...common,mode:'two',turn:s.turn,sizes:s.hands.map(h=>h.length),own:actor>=0?structuredClone(s.hands[actor]):[],table:structuredClone(s.table),trump:s.trump,threshold:s.threshold,pendingDiscard:s.pendingDiscard,pendingDefeat:s.pendingDefeat,last:g.previous?.last?{actor:g.previous.last.actor,kind:g.previous.last.kind,card:g.previous.last.card,target:g.previous.last.target}:s.last?{actor:s.last.actor,kind:s.last.kind,card:s.last.card}:null,phaseOneClosing:!!g.previous}};
 }
