@@ -14,6 +14,7 @@ export function startPhaseOne(count: 3 | 4, starter: number, random = Math.rando
     held: null, last: null, finalCard: null, finalRecipient: null };
 }
 export function ownTargets(state: PhaseOne): number[] {
+  if (state.last?.kind === 'place' && state.last.actor === state.turn && state.last.target === state.turn) return [];
   const card = state.stacks[state.turn].at(-1);
   return card ? state.stacks.flatMap((s,i) => i !== state.turn && followsRank(card,s.at(-1)) ? [i] : []) : [];
 }
