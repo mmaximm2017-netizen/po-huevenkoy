@@ -193,3 +193,12 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 }
 #table:has(#deck .deck-back){align-items:flex-start}
 #table:has(#deck .deck-back) #cards{align-self:flex-start}
+
+/* Local player's cards face the centre; identity sits below the stack. */
+#opponents .seat[data-position="0"] > .card,
+#opponents .seat[data-position="0"] > .empty-stack{order:-1;margin-top:0;margin-bottom:8px}
+#opponents .seat[data-position="0"] > .avatar{order:0}
+#opponents .seat[data-position="0"] > .name{order:1}
+#opponents .seat[data-position="0"] > .seat-count{order:2}
+#opponents .seat[data-position="0"] > .turn-label{order:3}
+#opponents .seat[data-position="0"]:has(> .card) .chat-bubble{top:auto;bottom:48px}
