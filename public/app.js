@@ -17,7 +17,7 @@ function connect(){
  if(m.type==='training'){training=m.training;if(!training){inTraining=false;room=sharedRoom;render();}return;}
  if(m.type==='chat'){if(inTraining)return;showMessage(m.actor,m.text);return;}
  if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
- if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.notificationPreferences)for(const [k,v] of Object.entries(m.notificationPreferences)){if(notificationInputs[k])notificationInputs[k].checked=v;}
+ if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(previous?.game?.revision!==room?.game?.revision||previous?.game?.mode!==room?.game?.mode)selected=null;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.notificationPreferences)for(const [k,v] of Object.entries(m.notificationPreferences)){if(notificationInputs[k])notificationInputs[k].checked=v;}
  if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);feedback(previous,room);}
  };
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
@@ -28,7 +28,8 @@ const suits={clubs:'♣',diamonds:'♦',hearts:'♥',spades:'♠'},ranks={11:'В
 function card(c,fn){const b=node('button','card'+(!c?' back':(['hearts','diamonds'].includes(c.suit)?' red':'')));b.type='button';if(c){b.append(node('span','rank',String(ranks[c.rank]??c.rank)),node('span','suit',suits[c.suit]));b.setAttribute('aria-label',(ranks[c.rank]??c.rank)+' '+suits[c.suit]);}else b.textContent='◆';if(fn)b.onclick=fn;return b;}
 function name(s,i){return s.bot?'Бот '+(i+1):s.id===room.seats[room.actor]?.id?'Вы':(names[s.id]||'Игрок '+(i+1));}
 function render(){
- const g=room.game,a=room.actor,admin=String(tg.initDataUnsafe?.user?.id)===room.creator;
+ if(!room)return;
+ const g=room.game,a=room.actor,admin=String(tg?.initDataUnsafe?.user?.id)===room.creator;
  $('lobby').hidden=!!g&&g.mode!=='finished';$('game').hidden=!$('lobby').hidden;
  if(!$('lobby').hidden){
  const roster=$('roster'),controls=$('lobby-controls');roster.replaceChildren();controls.replaceChildren();
@@ -54,7 +55,7 @@ function render(){
  g.table.forEach((c,i)=>cards.append(card(c,()=>{if(turn&&i===0&&!g.pendingDiscard)two('take');})));
  g.own.forEach((c,i)=>{const b=card(c,()=>{if(!turn)return;if(selected===i){two('play',i);selected=null;}else{selected=i;render();}});if(selected===i)b.classList.add('selected');if(turn)drag(b,()=>two('play',i),el=>!!el?.closest('#table'));hand.append(b);});
  if(turn&&selected!==null)button(actions,'Положить карту',()=>two('play',selected));
- if(g.pendingDefeat===a)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
+ if(a>=0&&g.pendingDefeat===a)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
  }
  if(g.mode==='penalty'&&g.awaiting.includes(a)){g.own.forEach((c,i)=>hand.append(card(c,()=>move({kind:'penalty',index:i}))));button(actions,'Не давать карту',()=>move({kind:'penalty',index:null}));}
  if(a>=0&&g.mode!=='penalty'&&(g.mode==='one'||g.phaseOneClosing||g.sizes[a]>0)&&g.last&&g.last.actor!==a)button(actions,'По хуёвенькой',()=>move({kind:'challenge'}),g.paused);
