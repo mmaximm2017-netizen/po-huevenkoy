@@ -119,3 +119,8 @@
 .accusation-punished .avatar{outline:3px solid #ff7766;box-shadow:0 0 18px #ff5544}
 @keyframes accusation-in{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.accusation-arrow{animation:none}}
+
+/* Outline spades only; preserve solid clubs and red suits. */
+.card.spade-outline .suit,.card.spade-outline .pip::before{color:#fffdf4;-webkit-text-stroke:1px #17221e;paint-order:stroke fill}
+.card.spade-outline .pip::before{-webkit-text-stroke:1.35px #17221e}
+.card.spade-outline::after{content:attr(data-rank) '♤'}
