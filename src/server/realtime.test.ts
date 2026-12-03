@@ -67,3 +67,29 @@ it('broadcasts presence changes when a restored connection expires',async()=>{
  expect(a.closed).toContain(1008);
  expect(b.messages.at(-1).room.seats.find((s:any)=>s.id==='1').online).toBe(false);
 });
+
+describe('authorization after hibernation',()=>{
+ it('rejects admin commands from ordinary players after restoration',async()=>{
+ const {hub,repo}=setup(),a=peer();await hub.connect(a.p,await signed(2),now);
+ const restored=new RealtimeHub(repo,token);restored.restore(a.p,hub.snapshot(a.p)!);
+ await restored.receive(a.p,JSON.stringify({kind:'access',target:'9',enabled:true}),now+1000);
+ expect(a.messages.some(m=>m.type==='error')).toBe(true);
+ expect((await repo.read()).service.room.allowlist).not.toContain('9');
+ });
+ it('preserves rate limit after restoration',async()=>{
+ const {hub,repo}=setup(),a=peer();await hub.connect(a.p,await signed(1),now);
+ for(let i=0;i<12;i++)await hub.receive(a.p,'{"kind":"view"}',now);
+ const restored=new RealtimeHub(repo,token);restored.restore(a.p,hub.snapshot(a.p)!);
+ await restored.receive(a.p,'{"kind":"view"}',now);
+ expect(a.messages.at(-1).error).toBe('Rate or size limit');
+ });
+ it('preserves invitation cooldown after restoration',async()=>{
+ const {hub,repo}=setup(),a=peer();await hub.connect(a.p,await signed(1),now);
+ await hub.receive(a.p,JSON.stringify({kind:'notificationPreference',notification:'invite',enabled:false}),now);
+ await repo.transact(db=>({db:{...db,invitationTimes:{'2':now}},result:null}));
+ const restored=new RealtimeHub(repo,token);restored.restore(a.p,hub.snapshot(a.p)!);
+ await restored.receive(a.p,JSON.stringify({kind:'invite',target:'2'}),now+1000);
+ expect(a.messages.some(m=>m.type==='error')).toBe(true);
+ expect((await repo.read()).invitationTimes?.['2']).toBe(now);
+ });
+});
