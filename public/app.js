@@ -1,9 +1,10 @@
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 tg?.ready();tg?.expand();
+let training=null,sharedRoom=null,inTraining=false;
 let socket,room,selected=null,retry=1000,stats=null,names={},photos={},showStats=false,format=3,profileFormat='all';
 const send=c=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(c));};
-const move=action=>{if(room?.game&&!room.game.paused)send({kind:'move',revision:room.game.revision,action});};
+const move=action=>{if(room?.game&&!room.game.paused)send({kind:inTraining?'trainingMove':'move',revision:room.game.revision,action});};
 const one=(kind,target)=>move({kind:'one',action:{kind,...(target===undefined?{}:{target})}});
 const two=(kind,index)=>move({kind:'two',action:{kind,...(index===undefined?{}:{index})}});
 function connect(){
@@ -11,9 +12,10 @@ function connect(){
  socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
  socket.onopen=()=>send({kind:'auth',initData:tg.initData});
  socket.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
- if(m.type==='chat'){showMessage(m.actor,m.text);return;}
+ if(m.type==='training'){training=m.training;if(!training){inTraining=false;room=sharedRoom;render();}return;}
+ if(m.type==='chat'){if(inTraining)return;showMessage(m.actor,m.text);return;}
  if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
- if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;room=m.room;if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);feedback(previous,room);}
+ if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);feedback(previous,room);}
  };
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
@@ -29,7 +31,8 @@ function render(){
  const roster=$('roster'),controls=$('lobby-controls');roster.replaceChildren();controls.replaceChildren();
  if(g?.mode==='finished')roster.append(node('h2','',name(room.seats[g.loser],g.loser)+' проиграл: '+g.points[g.loser]+' очков'));
  room.seats.forEach((s,i)=>roster.append(node('div','seat',name(s,i)+' · '+(s.online?'в сети':'не в сети'))));
- button(controls,'Рейтинг',()=>{showStats=!showStats;render();});if(showStats&&stats){renderStats(roster);}if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});});const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}controls.append(timer);button(controls,'Начать',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}));}
+ button(controls,'Рейтинг',()=>{showStats=!showStats;render();});if(showStats&&stats){renderStats(roster);}if(inTraining){trainingControls(controls);return;}
+ button(controls,'Тренировка',()=>openTraining(controls));if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});});const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}controls.append(timer);button(controls,'Начать',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}));}
  return;
  }
  const opponents=$('opponents'),cards=$('cards'),hand=$('hand'),deck=$('deck'),actions=$('actions');
@@ -51,7 +54,8 @@ function render(){
  }
  if(g.mode==='penalty'&&g.awaiting.includes(a)){g.own.forEach((c,i)=>hand.append(card(c,()=>move({kind:'penalty',index:i}))));button(actions,'Не давать карту',()=>move({kind:'penalty',index:null}));}
  if(a>=0&&g.mode!=='penalty'&&(g.mode==='one'||g.phaseOneClosing||g.sizes[a]>0)&&g.last&&g.last.actor!==a)button(actions,'По хуёвенькой',()=>move({kind:'challenge'}),g.paused);
- if(a>=0&&(g.mode==='one'||g.sizes?.[a]>0))button(actions,'💬',()=>{chatPanel.hidden=!chatPanel.hidden;});else chatPanel.hidden=true;
+ if(!inTraining&&a>=0&&(g.mode==='one'||g.sizes?.[a]>0))button(actions,'💬',()=>{chatPanel.hidden=!chatPanel.hidden;});else chatPanel.hidden=true;
+ if(inTraining){trainingControls(actions);return;}
  if(g.paused){if(admin)button(actions,'Продолжить',()=>send({kind:'resume'}));if(a>=0||admin)button(actions,'Завершить',()=>send({kind:'terminate'}));}
 }
 function drag(b,drop,accept){
@@ -152,3 +156,31 @@ const chatForm=node('form');chatForm.append(chatInput);const submit=node('button
 chatForm.onsubmit=e=>{e.preventDefault();const text=chatInput.value.trim();if(text){send({kind:'chat',text});chatInput.value='';chatPanel.hidden=true;}};
 const reactions=node('div','reactions');for(const text of ['👍','😂','😡','👏','🤔'])button(reactions,text,()=>{send({kind:'reaction',text});chatPanel.hidden=true;});
 chatPanel.append(chatForm,reactions);$('actions').after(chatPanel);
+
+function openTraining(parent){
+ if(parent.querySelector('.training-picker'))return;
+ const panel=node('div','training-picker');
+ if(training&&training.room.game.mode!=='finished')button(panel,'Продолжить сохранённую',()=>{inTraining=true;room=training.room;send({kind:'trainingResume'});render();});
+ const count=node('select');for(const n of [3,4]){const o=node('option','',n===3?'2 бота':'3 бота');o.value=String(n);count.append(o);}
+ const debug=node('input');debug.type='checkbox';const label=node('label','','Отладочный режим ');label.append(debug);panel.append(count,label);
+ button(panel,'Новая партия',()=>{const replace=!!training&&training.room.game.mode!=='finished';if(replace&&!confirm('Удалить сохранённую партию?'))return;inTraining=true;send({kind:'trainingStart',count:Number(count.value),debug:debug.checked,replace});});
+ parent.append(panel);
+}
+function trainingControls(parent){
+ if(!training)return;
+ const g=training.room.game;
+ if(g.mode==='finished')button(parent,'Ещё партия',()=>send({kind:'trainingRematch'}));
+ else button(parent,g.paused?'Продолжить':'Пауза',()=>send({kind:g.paused?'trainingResume':'trainingPause'}));
+ button(parent,'Сохранить и выйти',()=>{send({kind:'trainingPause'});inTraining=false;room=sharedRoom;render();});
+ button(parent,'Завершить',()=>{if(confirm('Завершить тренировку?'))send({kind:'trainingEnd'});});
+ if(!training.debug)return;
+ const speed=node('select');for(const [v,label] of [['normal','×1'],['double','×2'],['instant','Мгновенно'],['step','По шагам']]){const o=node('option','',label);o.value=v;speed.append(o);}speed.value=training.speed;speed.onchange=()=>send({kind:'trainingSpeed',speed:speed.value});parent.append(speed);
+ if(training.speed==='step')button(parent,'Шаг бота',()=>send({kind:'trainingStep'}),g.paused);
+ button(parent,'Отменить ход',()=>send({kind:'trainingUndo'}),!training.canUndo);
+ const details=node('details','debug-panel');details.append(node('summary','','Карты и решения ботов'));
+ const raw=training.details?.game;const state=raw?.mode==='penalty'?raw.state.state:raw?.state;
+ const hands=state?.hands??state?.stacks??[];
+ hands.forEach((h,i)=>{if(!i)return;const row=node('div','debug-hand');row.append(node('span','','Бот '+i));h.forEach(c=>row.append(card(c)));details.append(row);});
+ for(const l of (training.details?.log??[]).slice(-20))details.append(node('div','history-row',l.revision+' · '+(l.actor?'Бот '+l.actor:'Вы')+' · '+l.reason));
+ parent.append(details);
+}
