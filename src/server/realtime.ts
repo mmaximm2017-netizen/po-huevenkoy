@@ -9,12 +9,23 @@ import {roomView} from './view';
 import {botTick} from './service';
 import type {Repository} from './storage';
 export interface Peer{send(message:string):void;close(code:number,reason:string):void;}
-type Client={name:string;id:string;peer:Peer;window:number;requests:number;expires:number};
+export type ClientState={name:string;id:string;window:number;requests:number;expires:number};
+type Client=ClientState&{peer:Peer};
 export class RealtimeHub{
  private clients=new Map<Peer,Client>();
  private invitations=new Map<string,number>();
  private tail:Promise<unknown>=Promise.resolve();
  constructor(private repo:Repository,private token:string){}
+ snapshot(peer:Peer):ClientState|null{const c=this.clients.get(peer);if(!c)return null;const {peer:_,...state}=c;return state;}
+ restore(peer:Peer,state:ClientState){this.clients.set(peer,{...state,peer});}
+ async nextWake(now=Date.now()):Promise<number|null>{
+ const db=await this.repo.read(),room=db.service.room;
+ const times=[...this.clients.values()].map(c=>c.expires);
+ const add=(s:typeof room.session)=>{if(!s||s.paused||s.game.mode==='finished'||s.speed==='step')return;if(s.queue.length)times.push(s.queue[0].dueAt);else if(s.bots.length&&s.plannedRevision!==s.game.revision)times.push(now+1);};
+ if(room.deadline!==null)times.push(room.deadline);add(room.session);
+ for(const id of new Set([...this.clients.values()].map(c=>c.id)))add(db.training[id]?.session??null);
+ return times.length?Math.max(now+1,Math.min(...times)):null;
+ }
  private serial<T>(fn:()=>Promise<T>):Promise<T>{const task=this.tail.then(fn);this.tail=task.catch(()=>undefined);return task;}
  connect(peer:Peer,initData:string,now=Date.now()){return this.serial(async()=>{
  const {id,name,photo}=await authenticateTelegram(initData,this.token,Math.floor(now/1000));
