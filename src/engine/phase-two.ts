@@ -1,4 +1,4 @@
-import { beats, trumpFromLast, type Card, type Trump } from './cards';
+import { followsRank, beats, trumpFromLast, type Card, type Trump } from './cards';
 import type { PhaseOne } from './phase-one';
 export type PhaseTwo = {
  hands: Card[][]; table: Card[]; discarded: Card[]; turn: number; trump: Trump;
@@ -16,7 +16,10 @@ export function nextActive(s: PhaseTwo, actor: number): number {
 }
 export function startPhaseTwo(previous: PhaseOne): PhaseTwo {
  if(previous.finalRecipient===null || !previous.finalCard || previous.held || previous.deck.length) throw Error('Phase one incomplete');
- const s: PhaseTwo={hands:structuredClone(previous.stacks),table:[],discarded:[],turn:previous.finalRecipient,
+ const last=previous.last;
+ const forcedOwn=last?.kind==='place'&&!last.violation&&last.actor===last.target&&!followsRank(last.card,previous.stacks[last.actor].at(-2));
+ const starter=forcedOwn?(last.actor+1)%previous.stacks.length:previous.finalRecipient;
+ const s: PhaseTwo={hands:structuredClone(previous.stacks),table:[],discarded:[],turn:starter,
  trump:trumpFromLast(previous.finalCard),threshold:0,pendingDiscard:false,pendingDefeat:null,last:null};
  s.threshold=activeCount(s);
  if(s.threshold<2) throw Error('Phase two not required');
