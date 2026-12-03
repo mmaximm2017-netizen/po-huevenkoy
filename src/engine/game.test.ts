@@ -52,7 +52,9 @@ describe('integrated game',()=>{
  }else throw Error('Unexpected penalty');
  }
  expect(g.mode, `count=${count}, seed=${seed}, revision=${g.revision}`).toBe('finished');
- if(g.mode==='finished')expect(g.points[g.loser]).toBe(g.remaining*(count-1));
+ if(g.mode==='finished'){if(g.loser<0){expect(g.remaining).toBe(0);expect(g.points).toEqual(Array(count).fill(0));}else expect(g.points[g.loser]).toBe(g.remaining*(count-1));}
  }
  });
 });
+
+it('confirms a draw after all four last cards are discarded',()=>{let g:Game={count:4,revision:0,mode:'two',previous:null,state:{hands:[6,7,8,9].map(rank=>[{rank,suit:'clubs'} as Card]),active:[0,1,2,3],table:[],discarded:[],turn:0,trump:null,threshold:4,pendingDiscard:false,pendingDefeat:null,last:null}};for(let i=0;i<4;i++)g=applyGame(g,i,{kind:'two',action:{kind:'play',index:0}},g.revision);expect(g.mode).toBe('two');g=applyGame(g,3,{kind:'confirm'},g.revision);expect(g).toMatchObject({mode:'finished',loser:-1,remaining:0,points:[0,0,0,0]});});
