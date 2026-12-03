@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 tg?.ready();tg?.expand();
-let socket,room,selected=null,retry=1000,stats=null,names={},showStats=false,format=3;
+let socket,room,selected=null,retry=1000,stats=null,names={},photos={},showStats=false,format=3,profileFormat='all';
 const send=c=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(c));};
 const move=action=>{if(room?.game&&!room.game.paused)send({kind:'move',revision:room.game.revision,action});};
 const one=(kind,target)=>move({kind:'one',action:{kind,...(target===undefined?{}:{target})}});
@@ -12,7 +12,7 @@ function connect(){
  socket.onopen=()=>send({kind:'auth',initData:tg.initData});
  socket.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
  if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
- if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;room=m.room;if(m.names)names={...names,...m.names};if(m.ratings)stats=m;render();animateAction(previous,room);}
+ if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;room=m.room;if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);}
  };
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
@@ -34,7 +34,7 @@ function render(){
  const opponents=$('opponents'),cards=$('cards'),hand=$('hand'),deck=$('deck'),actions=$('actions');
  for(const el of [opponents,cards,hand,deck,actions,$('trump')])el.replaceChildren();
  const turn=g.turn===a&&a>=0&&!g.paused;
- room.seats.forEach((s,i)=>{const el=node('div','seat'+(g.turn===i?' turn':''));el.dataset.target=String(i);el.append(node('div','name',name(s,i)),node('div','',String(g.sizes?.[i]??0)+' карт'));if(g.mode==='one'||g.mode==='penalty'&&g.phase===1){const top=g.tops?.[i];if(top)el.append(card(top,()=>{if(g.mode==='one'&&turn){if(g.held)one('place',i);else if(i===a)one('takeOwn');}}));else if(i===a&&g.mode==='one'&&g.held&&turn)button(el,'Положить',()=>one('place',i));}opponents.append(el);});
+ room.seats.forEach((s,i)=>{const el=node('div','seat'+(g.turn===i?' turn':''));el.dataset.target=String(i);el.append(avatar(s,i));el.append(node('div','name',name(s,i)),node('div','',String(g.sizes?.[i]??0)+' карт'));if(g.mode==='one'||g.mode==='penalty'&&g.phase===1){const top=g.tops?.[i];if(top)el.append(card(top,()=>{if(g.mode==='one'&&turn){if(g.held)one('place',i);else if(i===a)one('takeOwn');}}));else if(i===a&&g.mode==='one'&&g.held&&turn)button(el,'Положить',()=>one('place',i));}opponents.append(el);});
  $('status').textContent=g.paused?'Партия приостановлена':g.mode==='penalty'?'Штраф':turn?'Ваш ход':g.turn===undefined?'Ожидание':'Ход: '+name(room.seats[g.turn],g.turn);
  if(g.mode==='one'){
  if(g.deckCount){deck.append(card(null,()=>{if(turn&&!g.held)one('draw');}),node('div','',String(g.deckCount)));}
@@ -94,9 +94,15 @@ function renderStats(parent){
  const head=node('tr');for(const label of ['Место','Игрок','Партий','Очки'])head.append(node('th','',label));table.append(head);
  for(const row of stats.ratings[format]){const tr=node('tr');for(const value of [row.place,names[row.id]||'Игрок '+row.id,row.games,row.points])tr.append(node('td','',String(value)));table.append(tr);}
  panel.append(table,node('h3','','Личная статистика'));
- const p=stats.profile;
- for(const [label,value] of [['Партий',p.games],['Побед',p.wins],['Поражений',p.losses],['Победы, %',p.winPercent.toFixed(1)],['Очки',p.points],['Среднее',p.averagePoints.toFixed(2)],['Макс. штраф',p.maxPenalty],['Лучшая серия побед',p.maxWinStreak]]){const row=node('div','stat-row');row.append(node('span','',label),node('strong','',String(value)));panel.append(row);}
- parent.append(panel);
+ const profileTabs=node('div','tabs');for(const n of ['all',3,4])button(profileTabs,n==='all'?'Все партии':n+' игрока',()=>{profileFormat=n;render();});panel.append(profileTabs);const p=profileFormat==='all'?stats.profile:stats.profiles?.[profileFormat]??stats.profile;
+ for(const [label,value] of [['Партий',p.games],['Побед',p.wins],['Поражений',p.losses],['Победы, %',p.winPercent.toFixed(1)],['Очки',p.points],['Среднее',p.averagePoints.toFixed(2)],['Макс. штраф',p.maxPenalty],['Лучшая серия побед',p.maxWinStreak],['Макс. серия поражений',p.maxLossStreak],['Текущая серия побед',p.winStreak],['Текущая серия поражений',p.lossStreak]]){const row=node('div','stat-row');row.append(node('span','',label),node('strong','',String(value)));panel.append(row);}
+ const history=node('div','history');history.append(node('h3','','История партий'));for(const g of p.history??[]){history.append(node('div','history-row',new Date(g.date).toLocaleDateString('ru-RU')+' · '+g.players.map(id=>names[id]||id).join(', ')+' · проиграл: '+(names[g.loser]||g.loser)+' · '+g.remaining+' карт · '+g.points+' очков'));}panel.append(history);parent.append(panel);
 }
 const clock=node('span','clock');$('status').after(clock);
 setInterval(()=>{const d=room?.deadline;clock.textContent=d&&!room?.game?.paused?Math.max(0,Math.ceil((d-Date.now())/1000))+' сек':'';},250);
+
+function avatar(s,i){
+ const fallback=node('span','avatar',s.bot?'Б':name(s,i).slice(0,1).toUpperCase());
+ if(!photos[s.id]||s.bot)return fallback;
+ const img=node('img','avatar');img.alt='';img.referrerPolicy='no-referrer';img.onerror=()=>img.replaceWith(fallback);img.src=photos[s.id];return img;
+}
