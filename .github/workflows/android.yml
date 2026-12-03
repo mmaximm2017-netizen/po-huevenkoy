@@ -27,7 +27,7 @@ jobs:
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
       - run: npm install
       - run: npm run typecheck && npm test
-      - run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 esbuild@0.25
+      - run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 esbuild@0.28.2
       - run: node scripts/build-offline.mjs
       - run: npx cap add android && npx cap sync android
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
