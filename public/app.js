@@ -85,9 +85,12 @@ async function animateAction(previous,next){
  const g=next?.game,p=previous?.game;
  if(!g||!p||g.revision!==p.revision+1||!g.last||g.mode==='penalty'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const last=g.last,seat=i=>document.querySelector('[data-target="'+i+'"]');
- const center=$('cards'),source=last.kind==='draw'?$('deck'):last.kind==='take'?(center.querySelector('.card')||center):seat(last.actor);
- const target=last.kind==='place'?seat(last.target):last.kind==='take'?seat(last.actor):center;
+ const center=$('cards'),origin=seat(last.actor);
+ const source=last.kind==='draw'?($('deck').querySelector('.card')||$('deck')):last.kind==='take'?(center.querySelector('.card')||center):last.kind==='place'?(center.querySelector('.card')||center):last.kind==='play'&&last.actor===previous.actor?([...$('hand').querySelectorAll('.card')].find((el,i)=>p.own?.[i]?.rank===last.card?.rank&&p.own?.[i]?.suit===last.card?.suit)||origin):(origin?.querySelector('.card')||origin);
+ const destination=last.kind==='place'?seat(last.target):last.kind==='take'?seat(last.actor):center;
+ const target=last.kind==='place'?(destination?.querySelector('.card')||destination):destination;
  if(!source||!target||!last.card)return;
+ if(last.kind==='place'&&!p.held)return;
  const a=source.getBoundingClientRect(),b=target.getBoundingClientRect();
  const ghost=card(last.card);
  animating=true;$('game').classList.add('animating');
