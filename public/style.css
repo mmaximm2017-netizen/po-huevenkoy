@@ -171,3 +171,15 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 #deck .deck-exhausted:disabled{opacity:.35}
 #table:has(#deck .deck-back){flex-wrap:nowrap;gap:8px}
 #table:has(#deck .deck-back) #cards{flex-wrap:nowrap}
+
+/* Classic atlas-deck diagonal red and blue plaid, based on the supplied reference. */
+.card.back{
+ background-color:#fffaf0;
+ background-image:
+ repeating-linear-gradient(52deg,transparent 0 2%,#398fbaaa 2% 3.2%,transparent 3.2% 4.5%,#398fbaaa 4.5% 5.7%,transparent 5.7% 7%,#398fbaaa 7% 8.2%,transparent 8.2% 12%,#398fba66 12% 12.6%,transparent 12.6% 14%,#398fba66 14% 14.6%,transparent 14.6% 24%),
+ repeating-linear-gradient(-57deg,transparent 0 2%,#c96358aa 2% 3.2%,transparent 3.2% 4.5%,#c96358aa 4.5% 5.7%,transparent 5.7% 7%,#c96358aa 7% 8.2%,transparent 8.2% 12%,#c9635866 12% 12.6%,transparent 12.6% 14%,#c9635866 14% 14.6%,transparent 14.6% 24%);
+ border:1px solid #e5dfd1;border-radius:6px;color:transparent;
+ box-shadow:0 2px 0 #d9d3c7,0 4px 0 #f4eee3,0 6px 5px #0005;
+}
+.card.back::before,.card.back::after{content:none!important}
+.card.back>*{visibility:hidden}
