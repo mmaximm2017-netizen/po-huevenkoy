@@ -45,7 +45,7 @@ function render(){
  $('lobby').hidden=!!g&&g.mode!=='finished';$('game').hidden=!$('lobby').hidden;
  if(!$('lobby').hidden){
  const roster=$('roster'),controls=$('lobby-controls');roster.replaceChildren();controls.replaceChildren();
- if(g?.mode==='finished')roster.append(node('h2','',name(room.seats[g.loser],g.loser)+' проиграл: '+g.points[g.loser]+' очков'));
+ if(g?.mode==='finished')roster.append(node('h2','',g.loser<0?'Ничья · 0 очков':name(room.seats[g.loser],g.loser)+' проиграл: '+g.points[g.loser]+' очков'));
  const members=node('div','lobby-members');room.seats.forEach((s,i)=>{const tile=node('div','lobby-member');tile.append(avatar(s,i),node('strong','',name(s,i)),node('span','member-state'+(s.online||s.bot?' ready':''),s.online||s.bot?'✓ В сети':'Не в сети'));members.append(tile);});for(let i=room.seats.length;i<3;i++){const tile=node(admin?'button':'div','lobby-member vacant');if(admin){tile.type='button';tile.onclick=()=>controls.querySelector('.roster-edit')?.click();}tile.append(node('span','avatar','+'),node('span','','Свободно'));members.append(tile);}roster.append(members);
  button(controls,'Рейтинг',()=>{showStats=!showStats;render();}).classList.add('lobby-rating');if(showStats&&stats){renderStats(roster);}if(inTraining){trainingControls(controls);return;}
  if(admin&&adminData){button(controls,'Управление',()=>{adminOpen=!adminOpen;render();}).classList.add('lobby-admin');if(adminOpen)renderAdmin(roster);}
@@ -64,7 +64,7 @@ function render(){
  if(g.mode==='one'){
  if(g.deckCount||g.held?.source==='deck'){const back=card(null,()=>{if(turn&&!g.held&&g.deckCount){selected=null;one('draw');}});back.disabled=!!g.held||!turn||!g.deckCount;back.classList.add('deck-back');if(!g.deckCount)back.classList.add('deck-exhausted');deck.append(back,node('div','',String(g.deckCount)));}
  if(g.held){const b=card(g.held.card);if(turn)drag(b,el=>one('place',Number(el.closest('[data-target]').dataset.target)),el=>{const t=el?.closest('[data-target]');if(!t)return false;const i=Number(t.dataset.target);return i===a?g.held.source==='deck':!!g.tops[i];});if(g.held.source==='own'){b.classList.add('selected');const origin=opponents.querySelector('[data-target="'+g.turn+'"]');origin?.querySelector('.card')?.remove();origin?.append(b);}else cards.append(b);}
- if(g.finalRecipient!==null&&a>=0&&g.sizes[a]>0)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
+ if(g.finalRecipient!==null&&a>=0&&g.sizes[a]>0)button(actions,g.sizes.every(n=>n===0)?'Подтвердить ничью':'Признать поражение',()=>move({kind:'confirm'}));
  }
  if(g.mode==='two'){
  $('trump').classList.toggle('spade-outline',g.trump==='spades');$('trump').textContent=g.trump?'Козырь '+suits[g.trump]:'Без козыря';
@@ -161,8 +161,8 @@ function renderStats(parent){
  for(const row of (ratingData?.[format]??[])){const tr=node('tr');for(const value of [row.place,playerName(row.id),row.games,row.points])tr.append(node('td','',String(value)));table.append(tr);}
  panel.append(table,node('h3','','Личная статистика'));
  const profileTabs=node('div','tabs');for(const n of ['all',3,4])button(profileTabs,n==='all'?'Все партии':n+' игрока',()=>{profileFormat=n;render();});panel.append(profileTabs);const p=botRating?(profileFormat==='all'?stats.botProfile:stats.botProfiles?.[profileFormat]):(profileFormat==='all'?stats.profile:stats.profiles?.[profileFormat]??stats.profile);if(!p){parent.append(panel);return;}
- for(const [label,value] of [['Партий',p.games],['Побед',p.wins],['Поражений',p.losses],['Победы, %',p.winPercent.toFixed(1)],['Очки',p.points],['Среднее',p.averagePoints.toFixed(2)],['Макс. штраф',p.maxPenalty],['Лучшая серия побед',p.maxWinStreak],['Макс. серия поражений',p.maxLossStreak],['Текущая серия побед',p.winStreak],['Текущая серия поражений',p.lossStreak]]){const row=node('div','stat-row');row.append(node('span','',label),node('strong','',String(value)));panel.append(row);}
- const history=node('div','history');history.append(node('h3','','История партий'));for(const g of p.history??[]){history.append(node('div','history-row',new Date(g.date).toLocaleDateString('ru-RU')+' · '+g.players.map(playerName).join(', ')+' · проиграл: '+playerName(g.loser)+' · '+g.remaining+' карт · '+g.points+' очков'));}panel.append(history);parent.append(panel);
+ for(const [label,value] of [['Партий',p.games],['Побед',p.wins],['Поражений',p.losses],['Ничьих',p.draws??0],['Победы, %',p.winPercent.toFixed(1)],['Очки',p.points],['Среднее',p.averagePoints.toFixed(2)],['Макс. штраф',p.maxPenalty],['Лучшая серия побед',p.maxWinStreak],['Макс. серия поражений',p.maxLossStreak],['Текущая серия побед',p.winStreak],['Текущая серия поражений',p.lossStreak]]){const row=node('div','stat-row');row.append(node('span','',label),node('strong','',String(value)));panel.append(row);}
+ const history=node('div','history');history.append(node('h3','','История партий'));for(const g of p.history??[]){history.append(node('div','history-row',new Date(g.date).toLocaleDateString('ru-RU')+' · '+g.players.map(playerName).join(', ')+' · '+(g.loser?'проиграл: '+playerName(g.loser):'ничья')+' · '+g.remaining+' карт · '+g.points+' очков'));}panel.append(history);parent.append(panel);
 }
 const clock=node('span','clock');$('status').after(clock);
 setInterval(()=>{const d=room?.deadline;clock.textContent=d&&!room?.game?.paused?Math.max(0,Math.ceil((d-Date.now())/1000))+' сек':'';},250);
