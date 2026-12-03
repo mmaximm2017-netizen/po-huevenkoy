@@ -287,3 +287,5 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 }
 
 @media(orientation:portrait){#game[data-phase="one"][data-count="4"]:not([hidden]) #opponents .seat>.card,#game[data-phase="one"][data-count="4"]:not([hidden]) #table .card{width:17.2vw;min-width:17.2vw;height:24.08vw;max-width:none;flex-shrink:0}}
+
+.stats .tabs button[aria-pressed="true"]{background:#d5b66b;color:#142e23;border-color:#f0d99a;font-weight:700}.stats .rating-empty{font-size:.85rem;opacity:.8;text-align:center;padding:8px 0}.stats .rating td:last-child{font-weight:700;font-variant-numeric:tabular-nums}
