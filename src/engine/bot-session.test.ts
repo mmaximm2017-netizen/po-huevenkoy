@@ -28,6 +28,12 @@ describe('bot session',()=>{
  expect(tick(s,10000)).toBe(s);
  expect(tick(s,10000,true).game.revision).toBe(1);
  });
+ it('does not repeatedly roll suspicion on unchanged state',()=>{
+ const s=dispatch(createSession(newGame(3,0,()=>0),[1,2],false,0),0,{kind:'one',action:{kind:'draw'}},0,100);
+ const planned=plan(s,200,()=>0.99);
+ expect(planned.queue).toHaveLength(0);
+ expect(plan(planned,5000,()=>0)).toBe(planned);
+ });
  it('forbids debug controls in normal mode',()=>{
  const s=createSession(newGame(3,0),[1],false,0);
  expect(()=>setSpeed(s,'instant')).toThrow();
