@@ -32,7 +32,7 @@ export function start(r:Room,id:string,timer:Room['timer'],now:number,random=Mat
  const count=r.seats.length;
  if((count!==3&&count!==4)||r.seats.every(s=>s.bot)||r.seats.some(s=>!s.bot&&!r.online.includes(s.id)))throw Error('Roster not ready');
  if(timer!==null&&![30,60,120].includes(timer))throw Error('Invalid timer');
- const loser=r.session?.game.mode==='finished'?r.session.game.loser:r.previousLoser;
+ const loser=r.session?.game.mode==='finished'?(r.session.game.loser<0?null:r.session.game.loser):r.previousLoser;
  const starter=loser===null?Math.floor(random()*count):(loser+1)%count;
  const session=createSession(newGame(count,starter,random),r.seats.flatMap((s,i)=>s.bot?[i]:[]),false,now);
  return {...r,session,timer,deadline:timer===null?null:now+timer*1000,votes:[],previousLoser:loser};
