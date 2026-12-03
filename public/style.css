@@ -303,3 +303,6 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 #game[data-phase="two"] #cards{gap:0;flex-wrap:nowrap;isolation:isolate}
 #game[data-phase="two"] #cards>.card{position:relative;flex:0 0 var(--card-w);width:var(--card-w);min-width:var(--card-w);box-shadow:0 2px 5px #0009,-2px 0 3px #0004}
 #game[data-phase="two"] #cards>.card+.card{margin-left:calc(var(--card-w) * -.28)}
+
+#game[data-phase="two"] #trump{position:absolute;top:8px;left:10px;display:grid;justify-items:center;gap:2px;padding:5px 9px;border:1px solid #d5b66b;border-radius:8px;background:#102d25;color:#f4dfaa;line-height:1.1;z-index:3}
+#trump .trump-label{font-size:11px;font-weight:700}#trump .trump-symbol{font-size:28px;line-height:1;color:#fff9e8;font-weight:800}#trump .red-trump{color:#ff7777}#trump .remaining-cards{font-size:11px;font-weight:700;white-space:nowrap;border-top:1px solid #d5b66566;padding-top:4px}
