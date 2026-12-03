@@ -2,7 +2,7 @@ import { followsRank, beats, trumpFromLast, type Card, type Trump } from './card
 import type { PhaseOne } from './phase-one';
 export type PhaseTwo = {
  hands: Card[][]; table: Card[]; discarded: Card[]; turn: number; trump: Trump;
- tableOwners?: number[]; active?: number[]; pendingDraw?:boolean; threshold: number; pendingDiscard: boolean; pendingDefeat: number | null;
+ tableOwners?: number[]; exitedOnTake?: number; active?: number[]; pendingDraw?:boolean; threshold: number; pendingDiscard: boolean; pendingDefeat: number | null;
  last: { actor: number; kind: 'play' | 'take'; card: Card; violation: boolean } | null;
 };
 export type PhaseTwoAction = {kind:'play'; index:number} | {kind:'take'};
@@ -38,7 +38,7 @@ export function canEverDiscard(s:PhaseTwo):boolean {
 export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction):PhaseTwo {
  if(actor!==state.turn || !activePlayers(state).includes(actor) || state.pendingDefeat!==null) throw Error('Action unavailable');
  const s:PhaseTwo=structuredClone(state);
- s.active=[...activePlayers(state)];
+ s.active=[...activePlayers(state)];delete s.exitedOnTake;
  if(s.pendingDiscard){s.discarded.push(...s.table);s.table=[];s.tableOwners=[];s.pendingDiscard=false;s.active=s.active.filter(i=>s.hands[i].length);s.threshold=activeCount(s);}
  if(!s.active.includes(actor))throw Error('Eliminated player');
  const hand=s.hands[actor],top=s.table.at(-1);
@@ -58,7 +58,7 @@ export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction)
   const card=s.table.shift()!;
   hand.push(card);s.last={actor,kind:'take',card,violation};
   if(owner!==undefined&&owner>=0&&owner!==actor&&!s.hands[owner].length&&!s.tableOwners.includes(owner)){
-   s.active=s.active.filter(i=>i!==owner);s.threshold=activeCount(s);
+   s.exitedOnTake=owner;s.active=s.active.filter(i=>i!==owner);s.threshold=activeCount(s);
   }
   if(s.active.length===1){s.pendingDefeat=s.active[0];s.turn=s.active[0];return s;}
   s.turn=nextActive(s,actor);
