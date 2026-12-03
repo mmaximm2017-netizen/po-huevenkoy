@@ -11,6 +11,7 @@ function connect(){
  socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
  socket.onopen=()=>send({kind:'auth',initData:tg.initData});
  socket.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
+ if(m.type==='chat'){showMessage(m.actor,m.text);return;}
  if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
  if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;room=m.room;if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);feedback(previous,room);}
  };
@@ -50,6 +51,7 @@ function render(){
  }
  if(g.mode==='penalty'&&g.awaiting.includes(a)){g.own.forEach((c,i)=>hand.append(card(c,()=>move({kind:'penalty',index:i}))));button(actions,'Не давать карту',()=>move({kind:'penalty',index:null}));}
  if(a>=0&&g.mode!=='penalty'&&(g.mode==='one'||g.phaseOneClosing||g.sizes[a]>0)&&g.last&&g.last.actor!==a)button(actions,'По хуёвенькой',()=>move({kind:'challenge'}),g.paused);
+ if(a>=0&&(g.mode==='one'||g.sizes?.[a]>0))button(actions,'💬',()=>{chatPanel.hidden=!chatPanel.hidden;});else chatPanel.hidden=true;
  if(g.paused){if(admin)button(actions,'Продолжить',()=>send({kind:'resume'}));if(a>=0||admin)button(actions,'Завершить',()=>send({kind:'terminate'}));}
 }
 function drag(b,drop,accept){
@@ -129,3 +131,24 @@ for(const [key,label] of [['sound','Звуки карт'],['haptic','Вибра�
  row.append(node('span','',label),input);settings.append(row);
 }
 document.querySelector('header').after(settings);
+
+const bubbles=new Map();
+function showMessage(actor,text){
+ if(!Number.isInteger(actor)||typeof text!=='string')return;
+ const previous=bubbles.get(actor);if(previous)clearTimeout(previous.timer);
+ const entry={text,timer:setTimeout(()=>{bubbles.delete(actor);document.querySelector('[data-target="'+actor+'"] .chat-bubble')?.remove();},3500)};
+ bubbles.set(actor,entry);paintBubbles();
+}
+function paintBubbles(){
+ for(const [actor,entry] of bubbles){
+ const seat=document.querySelector('[data-target="'+actor+'"]');if(!seat)continue;
+ seat.querySelector('.chat-bubble')?.remove();seat.append(node('span','chat-bubble',entry.text));
+ }
+}
+new MutationObserver(records=>{if(records.some(r=>r.target.id==='opponents'))paintBubbles();}).observe($('opponents'),{childList:true});
+const chatPanel=node('section','chat-panel');chatPanel.hidden=true;
+const chatInput=node('input');chatInput.maxLength=120;chatInput.placeholder='Сообщение';chatInput.setAttribute('aria-label','Сообщение');
+const chatForm=node('form');chatForm.append(chatInput);const submit=node('button','','➤');submit.type='submit';submit.setAttribute('aria-label','Отправить');chatForm.append(submit);
+chatForm.onsubmit=e=>{e.preventDefault();const text=chatInput.value.trim();if(text){send({kind:'chat',text});chatInput.value='';chatPanel.hidden=true;}};
+const reactions=node('div','reactions');for(const text of ['👍','😂','😡','👏','🤔'])button(reactions,text,()=>{send({kind:'reaction',text});chatPanel.hidden=true;});
+chatPanel.append(chatForm,reactions);$('actions').after(chatPanel);
