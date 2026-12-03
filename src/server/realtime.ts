@@ -13,9 +13,10 @@ export class RealtimeHub{
  constructor(private repo:Repository,private token:string){}
  private serial<T>(fn:()=>Promise<T>):Promise<T>{const task=this.tail.then(fn);this.tail=task.catch(()=>undefined);return task;}
  connect(peer:Peer,initData:string,now=Date.now()){return this.serial(async()=>{
- const {id,name}=await authenticateTelegram(initData,this.token,Math.floor(now/1000));
+ const {id,name,photo}=await authenticateTelegram(initData,this.token,Math.floor(now/1000));
  if(this.clients.has(peer))throw Error('Already connected');
  await execute(this.repo,id,{kind:'presence',connected:true},now);
+ await this.repo.transact(db=>({db:{...db,identities:{...db.identities,[id]:{name,...(photo?{photo}:{})}}},result:null}));
  this.clients.set(peer,{id,name,peer,window:now,requests:0,expires:now+3600000});
  await this.broadcast();
  });}
@@ -47,10 +48,10 @@ export class RealtimeHub{
  await this.broadcast();
  });}
  private async broadcast(){
- const {service}=await this.repo.read();
+ const {service,identities={}}=await this.repo.read();
  for(const c of [...this.clients.values()]){
  if(!service.room.allowlist.includes(c.id)){this.clients.delete(c.peer);c.peer.close(1008,'Forbidden');continue;}
- try{c.peer.send(JSON.stringify({type:'state',room:roomView(service.room,c.id),names:Object.fromEntries([...this.clients.values()].map(x=>[x.id,x.name])),ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id)}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
+ try{c.peer.send(JSON.stringify({type:'state',room:roomView(service.room,c.id),names:Object.fromEntries(Object.entries(identities).map(([id,v])=>[id,v.name])),photos:Object.fromEntries(Object.entries(identities).filter(([,v])=>v.photo).map(([id,v])=>[id,v.photo])),ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id),profiles:{3:profile(service.ledger,c.id,3),4:profile(service.ledger,c.id,4)}}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
  }
  }
 }
