@@ -1,3 +1,4 @@
+import {parseCommand} from './commands';
 import {authenticateTelegram} from './telegram-auth';
 import {Repository} from './storage';
 import {roomView} from './view';
@@ -45,7 +46,7 @@ export async function handleRequest(request:Request,repo:Repository,token:string
  try{
  const raw=await request.text();
  if(raw.length>32768)return reply({error:'Request too large'},413);
- const c=JSON.parse(raw) as Command;
+ const c=parseCommand(JSON.parse(raw));
  if(!c||typeof c.kind!=='string')return reply({error:'Invalid command'},400);
  return reply(await execute(repo,id,c,Date.now()));
  }catch{return reply({error:'Command rejected'},400);}
