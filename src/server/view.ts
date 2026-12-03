@@ -10,7 +10,7 @@ export function roomView(r:Room,id:string){
  if(g.mode==='finished')return {...base,game:{...common,mode:'finished' as const,loser:g.loser,remaining:g.remaining,points:[...g.points]}};
  if(g.mode==='penalty'){
   const p=g.state,h=p.phase===1?p.state.stacks:p.state.hands;
-  return {...base,game:{...common,mode:'penalty' as const,phase:p.phase,offender:p.penalty.offender,correct:p.penalty.correct,awaiting:[...p.penalty.awaiting],sizes:h.map(x=>x.length),own:actor>=0&&p.penalty.awaiting.includes(actor)?structuredClone(h[actor]):[],tops:p.phase===1?h.map(x=>x.at(-1)??null):undefined}};
+  return {...base,game:{...common,mode:'penalty' as const,phase:p.phase,offender:p.penalty.offender,correct:p.penalty.correct,accuser:p.penalty.accuser,accused:p.penalty.accused,reason:p.penalty.reason,gift:p.penalty.gift,awaiting:[...p.penalty.awaiting],sizes:h.map(x=>x.length),own:actor>=0&&p.penalty.awaiting.includes(actor)?structuredClone(h[actor]):[],tops:p.phase===1?h.map(x=>x.at(-1)??null):undefined}};
  }
  if(g.mode==='one'){
   const s=g.state;
