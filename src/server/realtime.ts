@@ -39,6 +39,7 @@ export class RealtimeHub{
  if(raw?.kind==='invite'){
  const db=await this.repo.read(),target=raw.target;
  if(c.id!==db.service.room.creator||typeof target!=='string'||target===c.id||!db.service.room.allowlist.includes(target))throw Error('Forbidden');
+ for(const recipient of this.clients.values())if(recipient.id===target)try{recipient.peer.send(JSON.stringify({type:'invitation'}));}catch{}
  await this.notify([{id:target,kind:'invite',text:'Вас приглашают в игровую комнату.'}]);return;
  }
  if(typeof raw?.kind==='string'&&raw.kind.startsWith('training')){const result=await trainingCommand(this.repo,c.id,raw,now);peer.send(JSON.stringify({type:'training',training:result}));await this.broadcast();return;}
