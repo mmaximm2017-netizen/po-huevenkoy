@@ -1,5 +1,5 @@
 import {newGame,type GameAction} from '../engine/game';
-import {createSession,dispatch,pause,type Session} from '../engine/bot-session';
+import {createSession,dispatch,pause,plan,tick,type Session} from '../engine/bot-session';
 export type Seat={id:string;bot:boolean};
 export type Room={creator:string;allowlist:string[];seats:Seat[];online:string[];session:Session|null;timer:30|60|120|null;deadline:number|null;votes:string[];previousLoser:number|null};
 export function createRoom(creator:string,allowlist:string[]):Room{
@@ -56,4 +56,13 @@ export function terminate(r:Room,id:string):Room{
  const required=r.seats.filter(s=>!s.bot&&r.online.includes(s.id));
  if(id===r.creator||required.every(s=>votes.includes(s.id)))return {...r,session:null,deadline:null,votes:[],previousLoser:null};
  return {...r,votes};
+}
+
+export function advanceBots(r:Room,now:number,random=Math.random):Room{
+ const current=expire(r,now);
+ if(!active(current)||current.session!.paused)return current;
+ const planned=plan(current.session!,now,random);
+ const session=tick(planned,now);
+ const changed=session.game.revision!==current.session!.game.revision;
+ return {...current,session,deadline:session.game.mode==='finished'?null:changed&&current.timer!==null?now+current.timer*1000:current.deadline};
 }
