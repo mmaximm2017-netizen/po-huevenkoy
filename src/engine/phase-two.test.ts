@@ -32,3 +32,13 @@ describe('exit only after discard',()=>{
 
 it('detects an impossible discard with three incompatible cards',()=>{const s:PhaseTwo={...fixture(),hands:[[{rank:6,suit:'clubs'}],[],[{rank:7,suit:'hearts'},{rank:9,suit:'spades'}]],active:[0,2],threshold:2,turn:2};expect(canEverDiscard(s)).toBe(false);const n=applyPhaseTwo(s,2,{kind:'play',index:1});expect(n.pendingDraw).toBe(true);expect(n.pendingDefeat).toBe(0);});
 it('recognizes a legal chain using trump but not across spades',()=>{const s:PhaseTwo={...fixture(),hands:[[{rank:14,suit:'hearts'}],[{rank:6,suit:'clubs'}],[{rank:7,suit:'clubs'}]],trump:'clubs'};expect(canEverDiscard(s)).toBe(true);expect(canEverDiscard({...s,trump:null})).toBe(false);});
+
+it('never returns a turn to a player eliminated in an earlier discard',()=>{
+ let s:PhaseTwo={...fixture(),hands:[[{rank:6,suit:'clubs'}],[{rank:7,suit:'clubs'},{rank:9,suit:'hearts'},{rank:12,suit:'clubs'}],[{rank:8,suit:'clubs'},{rank:10,suit:'hearts'},{rank:11,suit:'clubs'}]],active:[0,1,2]};
+ for(let i=0;i<3;i++)s=applyPhaseTwo(s,i,{kind:'play',index:0});
+ s=applyPhaseTwo(s,2,{kind:'play',index:0});
+ expect(s.active).toEqual([1,2]);expect(s.turn).toBe(1);
+ s=applyPhaseTwo(s,1,{kind:'take'});expect(s.turn).toBe(2);
+ s=applyPhaseTwo(s,2,{kind:'play',index:0});expect(s.turn).toBe(1);
+ expect(s.hands[0]).toHaveLength(0);expect(()=>applyPhaseTwo({...s,turn:0},0,{kind:'take'})).toThrow();
+});
