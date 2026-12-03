@@ -3,7 +3,7 @@ import type {GameAction} from './game';
 export type BotMemory={seen:Card[];attention:number[]};
 export type Observation={actor:number;count:3|4;turn:number;revision:number;last?:{actor:number;suspicion:number};sizes:number[]} & (
  {phase:1;own:Card[];tops:(Card|null)[];deckCount:number;mustDraw?:boolean;held:{card:Card;source:'own'|'deck'}|null} |
- {phase:2;active?:number[];own:Card[];table:Card[];trump:Trump;pendingDiscard:boolean;pendingDefeat:number|null} |
+ {phase:2;active?:number[];own:Card[];table:Card[];trump:Trump;pendingDiscard:boolean;pendingDraw?:boolean;pendingDefeat:number|null} |
  {phase:'penalty';own:Card[];awaiting:boolean;offender:number}
 );
 export type Decision={action:GameAction;reason:string;delayMs:number};
@@ -25,7 +25,7 @@ export function decide(o:Observation,m:BotMemory,random=Math.random):Decision|nu
  if(o.phase===2&&!(o.active?.includes(o.actor)??!!o.own.length))return null;
  if(o.last&&o.last.actor!==o.actor&&random()<(o.last.suspicion>=0.9?0.72:o.last.suspicion>=0.5?0.12:o.last.suspicion>=0.15?0.008:0.001))
   return decision({kind:'challenge'},'Подозрение на нарушение',true);
- if(o.phase===2&&o.pendingDefeat===o.actor)return decision({kind:'confirm'},'Подтвердить поражение');
+ if(o.phase===2&&o.pendingDefeat===o.actor)return decision({kind:'confirm'},o.pendingDraw?'Подтвердить ничью':'Подтвердить поражение');
  if(o.turn!==o.actor)return null;
  const opponents=m.attention.filter((_,i)=>i!==o.actor&&o.sizes[i]>0);
  const attention=opponents.length?Math.max(...opponents):0.5;
