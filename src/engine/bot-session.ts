@@ -3,15 +3,15 @@ import {createBot,updateBot,scheduleBot,type BotRuntime,type ScheduledDecision} 
 export type Speed='normal'|'double'|'instant'|'step';
 type Snapshot={game:Game;bots:BotRuntime[];lastActionAt:number;log:LogEntry[]};
 type LogEntry={actor:number;action:GameAction;reason:string;revision:number};
-export type Session=Snapshot&{debug:boolean;speed:Speed;paused:boolean;history:Snapshot[];queue:ScheduledDecision[]};
+export type Session=Snapshot&{debug:boolean;speed:Speed;paused:boolean;history:Snapshot[];queue:ScheduledDecision[];plannedRevision?:number};
 export function createSession(game:Game,actors:number[],debug:boolean,now:number):Session{
  if(actors.length>=game.count||new Set(actors).size!==actors.length||actors.some(a=>!Number.isInteger(a)||a<0||a>=game.count))throw Error('Invalid bots');
  return {game,bots:actors.map(a=>updateBot(createBot(a,game.count),game)),lastActionAt:now,log:[],debug,speed:'normal',paused:false,history:[],queue:[]};
 }
 export function plan(s:Session,now:number,random=Math.random):Session{
- if(s.paused||s.game.mode==='finished'||s.queue.length)return s;
+ if(s.paused||s.game.mode==='finished'||s.queue.length||s.plannedRevision===s.game.revision)return s;
  const queue=s.bots.flatMap(b=>{const d=scheduleBot(b,now,s.lastActionAt,s.speed,random);return d?[d]:[];}).sort((a,b)=>a.dueAt-b.dueAt||a.actor-b.actor);
- return {...s,queue};
+ return {...s,queue,plannedRevision:s.game.revision};
 }
 export function dispatch(s:Session,actor:number,action:GameAction,revision:number,now:number,reason='Ход игрока'):Session{
  if(s.paused)throw Error('Paused');
@@ -28,10 +28,10 @@ export function tick(s:Session,now:number,manual=false):Session{
  if(d.revision!==s.game.revision)return {...s,queue:[]};
  return dispatch(s,d.actor,d.action,d.revision,now,d.reason);
 }
-export function pause(s:Session,paused:boolean):Session{return {...s,paused,queue:[]};}
+export function pause(s:Session,paused:boolean):Session{return {...s,paused,queue:[],plannedRevision:undefined};}
 export function setSpeed(s:Session,speed:Speed):Session{
  if(!s.debug)throw Error('Debug only');
- return {...s,speed,queue:[]};
+ return {...s,speed,queue:[],plannedRevision:undefined};
 }
 export function undo(s:Session):Session{
  if(!s.debug||!s.history.length)throw Error('Undo unavailable');
