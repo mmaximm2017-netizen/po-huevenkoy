@@ -62,13 +62,23 @@ describe('phase one turn after human catches bot',()=>{
  if(kind==='place')stacks[0].push(card);
  let s=createSession({count,revision:0,mode:'one',state} as Game,Array.from({length:count-1},(_,i)=>i+1),true,0);
  s=dispatch(s,0,{kind:'challenge'},s.game.revision,1);
- while(s.game.mode==='penalty'){const actor=s.game.state.penalty.awaiting[0];s=dispatch(s,actor,{kind:'penalty',index:0},s.game.revision,2);}
+ while(s.game.mode==='penalty'){const actor=s.game.state.penalty.awaiting[0];s=dispatch(s,actor,{kind:'penalty',index:0},s.game.revision,3001);}
  expect(s.game.mode).toBe('one');
  if(s.game.mode!=='one')throw Error('Unexpected phase');
  expect(s.game.state.turn).toBe((offender+1)%count);
  expect(s.game.state.held).toBeNull();
  expect(()=>applyGame(s.game,offender,{kind:'one',action:{kind:'draw'}},s.game.revision)).toThrow();
- expect(plan(s,3,()=>0.5).queue.every(d=>d.actor!==offender)).toBe(true);
+ expect(plan(s,3002,()=>0.5).queue.every(d=>d.actor!==offender)).toBe(true);
  });
  }
+});
+
+it('blocks penalty responses for three seconds and publishes final gift',()=>{
+ let s=createSession({count:3,revision:0,mode:'one',state:one()},[1,2],false,0);
+ s=dispatch(s,1,{kind:'challenge'},0,100);
+ expect(()=>dispatch(s,2,{kind:'penalty',index:0},1,3099)).toThrow();
+ expect(plan(s,100,()=>0.5).queue.every(d=>d.dueAt>=3100)).toBe(true);
+ s=dispatch(s,2,{kind:'penalty',index:0},1,3100);
+ expect(s.game.mode).toBe('one');
+ expect(s.publicGift).toMatchObject({actor:2,offender:0,card:c(8),revision:2});
 });
