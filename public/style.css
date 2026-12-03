@@ -124,3 +124,14 @@
 .card.spade-outline .suit,.card.spade-outline .pip::before{color:#fffdf4;-webkit-text-stroke:1px #17221e;paint-order:stroke fill}
 .card.spade-outline .pip::before{-webkit-text-stroke:1.35px #17221e}
 .card.spade-outline::after{content:attr(data-rank) '♤'}
+
+#hand:has(.suit-row){display:grid;grid-template-columns:minmax(0,1fr);gap:5px;width:100%;min-width:0;align-items:start}
+.suit-row{display:flex;align-items:center;gap:6px;min-width:0}
+.suit-row-label{flex:0 0 23px;text-align:center;color:#fff4db;font-size:23px;font-weight:700}
+.suit-row-label.red{color:#ff8c91}
+.suit-row-cards{display:flex;align-items:center;min-width:0;flex:1;--w:clamp(44px,11vw,65px);--step:min(var(--w),calc((100% - var(--w))/max(1,var(--count) - 1)))}
+#hand .suit-row-cards .card{width:var(--w);flex:0 0 var(--w);margin:0;position:relative}
+#hand .suit-row-cards .card+.card{margin-left:calc(var(--step) - var(--w))}
+#hand .suit-row-cards .card.selected{z-index:2;transform:translateY(-5px)}
+#game:has(.suit-row){grid-template-rows:minmax(130px,1fr) auto auto auto;gap:6px}
+@media(orientation:landscape) and (max-height:500px){.suit-row-cards{--w:42px}.suit-row-label{font-size:18px}#game:has(.suit-row){grid-template-rows:minmax(85px,1fr) auto auto auto}}
