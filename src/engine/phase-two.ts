@@ -56,6 +56,9 @@ export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction)
   hand.push(card);s.last={actor,kind:'take',card,violation};
   s.turn=nextActive(s,actor);
   if(!s.table.length){
+   // When the last table card is taken and only one hand remains, resolve defeat before another move.
+   const remaining=s.active.filter(i=>s.hands[i].length);
+   if(remaining.length===1){s.pendingDefeat=remaining[0];s.turn=remaining[0];return s;}
    // Empty-handed participants remain active, but cannot open an empty table.
    for(let k=1;k<=s.hands.length;k++){const i=(actor+k)%s.hands.length;if(s.active.includes(i)&&s.hands[i].length){s.turn=i;break;}}
   }
