@@ -1,6 +1,6 @@
 import {newGame} from './game';
 import {createSession,pause,type Session} from './bot-session';
-export type TrainingSave={version:1;owner:string;session:Session;savedAt:number};
+export type TrainingSave={version:1;owner:string;session:Session;savedAt:number;rated?:boolean;ratingId?:string};
 export function startTraining(owner:string,count:3|4,debug:boolean,now:number,existing:TrainingSave|null,replace=false,random=Math.random):TrainingSave{
  if(!owner)throw Error('Owner required');
  if(existing&&existing.owner!==owner)throw Error('Forbidden');
