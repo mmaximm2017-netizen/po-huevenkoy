@@ -2,3 +2,5 @@
 .stats{padding:12px;border:1px solid #ffffff24;border-radius:14px}.tabs{display:flex;gap:8px}.rating{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}.rating th,.rating td{text-align:left;padding:8px 4px;border-bottom:1px solid #ffffff18}.stat-row{display:flex;justify-content:space-between;padding:6px 0}.clock{text-align:center;color:var(--gold);font-variant-numeric:tabular-nums;font-size:12px}.clock:empty{display:none}
 
 .avatar{display:inline-flex;width:32px;height:32px;border-radius:50%;object-fit:cover;align-items:center;justify-content:center;background:#284e40;border:1px solid #c8ab7280;font-size:14px}.history-row{font-size:12px;padding:8px 0;border-bottom:1px solid #ffffff18;overflow-wrap:anywhere}
+
+.preferences{padding:10px 14px;border:1px solid #ffffff24;border-radius:12px;margin-top:8px}.preferences input{accent-color:#c8ab72}header button{padding:4px 9px;font-size:16px}
