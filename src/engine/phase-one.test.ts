@@ -38,3 +38,21 @@ describe('phase one',()=>{
   expect(()=>applyPhaseOne(next,0,{kind:'takeOwn'})).toThrow();
  });
 });
+
+import {startPhaseTwo} from './phase-two';
+describe('final deck card determines phase two starter',()=>{
+ for(const [rank,target,starter] of [[8,0,0],[7,1,1],[12,0,1]] as const){
+ it('rank '+rank+' target '+target+' starts '+starter,()=>{
+ const s=fixture();s.deck=[{rank,suit:'diamonds'}];
+ const end=applyPhaseOne(applyPhaseOne(s,0,{kind:'draw'}),0,{kind:'place',target});
+ expect(end.last?.violation).toBe(false);
+ expect(startPhaseTwo(end).turn).toBe(starter);
+ expect(startPhaseTwo(end).trump).toBe('diamonds');
+ });
+ }
+ it('skips empty next player after forced placement',()=>{
+ const s=fixture();s.stacks[1]=[];s.deck=[{rank:12,suit:'diamonds'}];
+ const end=applyPhaseOne(applyPhaseOne(s,0,{kind:'draw'}),0,{kind:'place',target:0});
+ expect(startPhaseTwo(end).turn).toBe(2);
+ });
+});
