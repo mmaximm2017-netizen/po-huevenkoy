@@ -28,6 +28,11 @@ jobs:
       - run: |
           python3 -m http.server 8080 --directory public &
           npx playwright test tests/mobile.spec.cjs --workers=1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install semgrep
+      - run: semgrep scan --config p/javascript --config p/typescript --config p/secrets --error --metrics=off src public
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
