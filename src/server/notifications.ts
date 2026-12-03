@@ -10,7 +10,7 @@ export function notices(before:Room,after:Room):Notice[]{
  const old=before.session?.game,g=after.session?.game;
  if(!g)return out;
  if((!old||old.mode==='finished')&&g.mode!=='finished')emit('start','Партия началась.',humans);
- if(g.mode==='finished'&&old?.mode!=='finished')emit('result','Партия завершена. Штраф: '+g.points[g.loser]+' очков.',humans);
+ if(g.mode==='finished'&&old?.mode!=='finished')emit('result',g.loser<0?'Партия завершена вничью.':'Партия завершена. Штраф: '+g.points[g.loser]+' очков.',humans);
  if(g.mode==='one'||g.mode==='two'){
  const previous=old?.mode==='one'||old?.mode==='two'?old.state.turn:null;
  const seat=after.seats[g.state.turn];
