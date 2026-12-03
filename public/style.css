@@ -274,3 +274,14 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
  }
  #game[data-phase="one"][data-count="4"] #table{max-width:50%;gap:4px}
 }
+
+@media(orientation:portrait){
+ #game[data-phase="two"]:not([hidden]){grid-template-rows:minmax(0,1fr) auto auto auto;gap:4px}
+ #game[data-phase="two"] #opponents{grid-template-rows:1fr 1fr 1fr;align-items:center}
+ #game[data-phase="two"] #opponents .seat[data-position="0"]{align-self:end}
+ #game[data-phase="two"] #table{max-width:62%;--card-w:clamp(42px,16vw,86px);min-height:0}
+ #game[data-phase="two"] #cards{max-width:100%;gap:2px}
+ #game[data-phase="two"] #cards .card{flex-shrink:1;min-width:0}
+ #game[data-phase="two"] #trump{position:absolute;top:8px;left:10px;font-size:12px}
+ #game[data-phase="two"] #hand.hand-fan{padding-top:8px}
+}
