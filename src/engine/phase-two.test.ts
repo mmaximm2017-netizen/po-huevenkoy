@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {applyPhaseTwo,type PhaseTwo} from './phase-two';
+import {applyPhaseTwo,canEverDiscard,type PhaseTwo} from './phase-two';
 const fixture=():PhaseTwo=>({hands:[[{rank:6,suit:'clubs'},{rank:9,suit:'hearts'}],[{rank:7,suit:'clubs'},{rank:10,suit:'hearts'}],[{rank:8,suit:'clubs'},{rank:11,suit:'hearts'}]],table:[],discarded:[],turn:0,trump:null,threshold:3,pendingDiscard:false,pendingDefeat:null,last:null});
 describe('phase two',()=>{
  it('allows any opening card',()=>{const s=applyPhaseTwo(fixture(),0,{kind:'play',index:0});expect(s.last?.violation).toBe(false);expect(s.turn).toBe(1);});
@@ -16,7 +16,7 @@ describe('phase two',()=>{
 });
 
 describe('exit only after discard',()=>{
- const four=():PhaseTwo=>({...fixture(),hands:[[{rank:6,suit:'clubs'}],[{rank:7,suit:'clubs'},{rank:10,suit:'hearts'}],[{rank:8,suit:'hearts'}],[{rank:8,suit:'clubs'},{rank:11,suit:'hearts'}]],threshold:4,active:[0,1,2,3]});
+ const four=():PhaseTwo=>({...fixture(),hands:[[{rank:6,suit:'clubs'}],[{rank:7,suit:'clubs'},{rank:10,suit:'hearts'}],[{rank:9,suit:'clubs'}],[{rank:8,suit:'clubs'},{rank:11,suit:'hearts'}]],threshold:4,active:[0,1,2,3]});
  for(const action of [{kind:'play',index:0},{kind:'take'}] as const)it('returns turn to empty hand after '+action.kind,()=>{
  let s=four();s=applyPhaseTwo(s,0,{kind:'play',index:0});s=applyPhaseTwo(s,1,{kind:'play',index:0});s=applyPhaseTwo(s,2,{kind:'take'});s=applyPhaseTwo(s,3,action);
  expect(s.active).toEqual([0,1,2,3]);expect(s.turn).toBe(action.kind==='take'?1:0);expect(s.pendingDefeat).toBeNull();
@@ -29,3 +29,6 @@ describe('exit only after discard',()=>{
  s=applyPhaseTwo(s,3,{kind:'play',index:0});expect(s.active).toEqual([1,3]);expect(s.threshold).toBe(2);
  });
 });
+
+it('detects an impossible discard with three incompatible cards',()=>{const s:PhaseTwo={...fixture(),hands:[[{rank:6,suit:'clubs'}],[],[{rank:7,suit:'hearts'},{rank:9,suit:'spades'}]],active:[0,2],threshold:2,turn:2};expect(canEverDiscard(s)).toBe(false);const n=applyPhaseTwo(s,2,{kind:'play',index:1});expect(n.pendingDraw).toBe(true);expect(n.pendingDefeat).toBe(0);});
+it('recognizes a legal chain using trump but not across spades',()=>{const s:PhaseTwo={...fixture(),hands:[[{rank:14,suit:'hearts'}],[{rank:6,suit:'clubs'}],[{rank:7,suit:'clubs'}]],trump:'clubs'};expect(canEverDiscard(s)).toBe(true);expect(canEverDiscard({...s,trump:null})).toBe(false);});
