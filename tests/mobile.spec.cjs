@@ -16,6 +16,8 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await expect(page.locator('#status')).toHaveText('Ваш ход');
  await expect(page.locator('#status')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ const seats=await page.locator('#opponents .seat').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}));
+ expect(seats[0].y).toBeGreaterThan(seats[1].y);expect(seats[0].y).toBeGreaterThan(seats[2].y);expect(seats[1].x).toBeLessThan(seats[0].x);expect(seats[2].x).toBeGreaterThan(seats[0].x);
  await page.locator('#hand .card').nth(1).click();
  await page.getByRole('button',{name:'Положить карту',exact:true}).click();
  expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'move',revision:1,action:{kind:'two',action:{kind:'play',index:1}}});
@@ -27,8 +29,9 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await page.mouse.up();
  expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'move',revision:1,action:{kind:'two',action:{kind:'play',index:0}}});
  await page.evaluate(()=>{const state={type:'state',room:{actor:0,creator:'1',seats:[{id:'1',online:true},{id:'2',online:true},{id:'3',online:true}],deadline:null,game:{mode:'two',revision:2,turn:0,paused:false,sizes:[3,1,2],own:[{rank:6,suit:'clubs'},{rank:9,suit:'hearts'},{rank:14,suit:'spades'}],table:[{rank:7,suit:'hearts'},{rank:8,suit:'hearts'}],trump:'hearts',pendingDiscard:false,pendingDefeat:null,last:{actor:1,kind:'play',card:{rank:8,suit:'hearts'}}}}};window.mockSocket.onmessage({data:JSON.stringify(state)});});
- await expect(page.locator('#cards .card')).toHaveCount(2);
  await expect(page.locator('body > .card')).toHaveCount(1);
+ await expect(page.locator('#cards .card')).toHaveCount(1);
+ await expect(page.locator('#cards .card')).toHaveCount(2);
  await expect(page.locator('body > .card')).toHaveCount(0,{timeout:3000});
  expect(errors).toEqual([]);
  });
