@@ -1,7 +1,7 @@
 import {defaults,notices,sendNotice,type Notice,type NotificationKind} from './notifications';
 import {trainingCommand,trainingView} from './training-service';
 import {pause,plan,tick} from '../engine/bot-session';
-import {ranking,profile} from './rating';
+import {ranking,profile,emptyLedger} from './rating';
 import {authenticateTelegram} from './telegram-auth';
 import {execute} from './api';
 import {parseCommand} from './commands';
@@ -104,10 +104,10 @@ export class RealtimeHub{
  });}
  private async notify(items:Notice[]){if(!items.length)return;const db=await this.repo.read();await Promise.all(items.filter(n=>db.service.room.allowlist.includes(n.id)&&(db.notificationPreferences?.[n.id]?.[n.kind]??defaults[n.kind])).map(n=>sendNotice(this.token,n).catch(()=>undefined)));}
  private async broadcast(){
- const {service,identities={},training,notificationPreferences}=await this.repo.read();
+ const {service,identities={},training,notificationPreferences,botLedger=emptyLedger()}=await this.repo.read();
  for(const c of [...this.clients.values()]){
  if(!service.room.allowlist.includes(c.id)){this.clients.delete(c.peer);c.peer.close(1008,'Forbidden');continue;}
- try{c.peer.send(JSON.stringify({type:'state',notificationPreferences:notificationPreferences?.[c.id]??defaults,admin:c.id===service.room.creator?{allowlist:service.room.allowlist,games:service.ledger.games.filter(g=>!g.annulled).slice(-100).reverse()}:null,training:training[c.id]?trainingView(training[c.id]):null,room:roomView(service.room,c.id),names:Object.fromEntries(Object.entries(identities).map(([id,v])=>[id,v.name])),photos:Object.fromEntries(Object.entries(identities).filter(([,v])=>v.photo).map(([id,v])=>[id,v.photo])),ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id),profiles:{3:profile(service.ledger,c.id,3),4:profile(service.ledger,c.id,4)}}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
+ try{c.peer.send(JSON.stringify({type:'state',notificationPreferences:notificationPreferences?.[c.id]??defaults,admin:c.id===service.room.creator?{allowlist:service.room.allowlist,games:service.ledger.games.filter(g=>!g.annulled).slice(-100).reverse()}:null,training:training[c.id]?trainingView(training[c.id]):null,room:roomView(service.room,c.id),names:Object.fromEntries(Object.entries(identities).map(([id,v])=>[id,v.name])),photos:Object.fromEntries(Object.entries(identities).filter(([,v])=>v.photo).map(([id,v])=>[id,v.photo])),botRatings:{3:ranking(botLedger,3),4:ranking(botLedger,4)},botProfile:profile(botLedger,c.id),botProfiles:{3:profile(botLedger,c.id,3),4:profile(botLedger,c.id,4)},ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id),profiles:{3:profile(service.ledger,c.id,3),4:profile(service.ledger,c.id,4)}}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
  }
  }
 }
