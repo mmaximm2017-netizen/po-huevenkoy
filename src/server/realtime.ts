@@ -73,17 +73,20 @@ export class RealtimeHub{
  disconnect(peer:Peer,now=Date.now()){return this.serial(async()=>{await this.remove(peer,now);await this.broadcast();});}
  tick(now=Date.now()){return this.serial(async()=>{
  for(const c of [...this.clients.values()])if(now>=c.expires){await this.remove(c.peer,now);c.peer.close(1008,'Expired');}
- const before=(await this.repo.read()).service.room;
+ const previous=await this.repo.read();
+ const before=previous.service.room;
  await this.repo.transact(db=>{
  const training={...db.training};
  for(const id of new Set([...this.clients.values()].map(c=>c.id))){
  const save=training[id];if(!save||!db.service.room.allowlist.includes(id)||save.session.paused||save.session.game.mode==='finished')continue;
- const session=tick(plan(save.session,now),now);training[id]={...save,session,savedAt:now};
+ const session=tick(plan(save.session,now),now);if(session!==save.session)training[id]={...save,session,savedAt:now};
  }
  return {db:{...db,training,service:botTick(db.service,now)},result:null};
  });
- await this.notify(notices(before,(await this.repo.read()).service.room));
- await this.broadcast();
+ const after=await this.repo.read();
+ await this.notify(notices(before,after.service.room));
+ const visible=(db:typeof after)=>JSON.stringify({room:db.service.room.session?.game,paused:db.service.room.session?.paused,deadline:db.service.room.deadline,online:db.service.room.online,training:Object.fromEntries(Object.entries(db.training).map(([id,t])=>[id,{game:t.session.game,paused:t.session.paused}]))});
+ if(visible(previous)!==visible(after))await this.broadcast();
  });}
  private async notify(items:Notice[]){if(!items.length)return;const db=await this.repo.read();await Promise.all(items.filter(n=>db.service.room.allowlist.includes(n.id)&&(db.notificationPreferences?.[n.id]?.[n.kind]??defaults[n.kind])).map(n=>sendNotice(this.token,n).catch(()=>undefined)));}
  private async broadcast(){
