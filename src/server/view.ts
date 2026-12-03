@@ -6,7 +6,7 @@ export function roomView(r:Room,id:string){
  const session=r.session;
  if(!session)return {...base,game:null};
  const g=session.game;
- const common={revision:g.revision,paused:session.paused};
+ const common={revision:g.revision,paused:session.paused,accusationUntil:session.accusationUntil,publicGift:session.publicGift};
  if(g.mode==='finished')return {...base,game:{...common,mode:'finished' as const,loser:g.loser,remaining:g.remaining,points:[...g.points]}};
  if(g.mode==='penalty'){
   const p=g.state,h=p.phase===1?p.state.stacks:p.state.hands;
