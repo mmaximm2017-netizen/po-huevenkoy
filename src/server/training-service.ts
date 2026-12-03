@@ -7,13 +7,15 @@ import type {Repository} from './storage';
 export function trainingView(save:TrainingSave){
  const s=save.session,id=save.owner;
  const room={...createRoom(id,[]),seats:Array.from({length:s.game.count},(_,i)=>({id:i?'bot-'+i:id,bot:i!==0})),online:[id],session:s};
- return {room:roomView(room,id),debug:s.debug,speed:s.speed,canUndo:s.debug&&s.history.length>0,details:s.debug?{game:s.game,log:s.log}:null};
+ return {room:roomView(room,id),debug:s.debug,speed:s.speed,canUndo:s.debug&&s.history.length>0,details:s.debug?{game:debugGame(s.game),log:s.log}:null};
 }
 export async function trainingCommand(repo:Repository,id:string,raw:unknown,now:number){
  if(!raw||typeof raw!=='object')throw Error('Invalid command');
  const c=raw as Record<string,unknown>;
  return repo.transact(db=>{
  if(!db.service.room.allowlist.includes(id))throw Error('Forbidden');
+ const sharedActive=db.service.room.session&&db.service.room.session.game.mode!=='finished'&&db.service.room.seats.some(s=>!s.bot&&s.id===id);
+ if(sharedActive&&c.kind!=='trainingPause'&&c.kind!=='trainingEnd')throw Error('Shared game active');
  let save:TrainingSave|undefined=db.training[id];
  if(c.kind==='trainingStart'){
  if((c.count!==3&&c.count!==4)||typeof c.debug!=='boolean'||typeof c.replace!=='boolean')throw Error('Invalid settings');
@@ -37,4 +39,12 @@ export async function trainingCommand(repo:Repository,id:string,raw:unknown,now:
  }
  return {db:{...db,training:{...db.training,[id]:save}},result:trainingView(save)};
  });
+}
+
+function debugGame(game:TrainingSave['session']['game']){
+ const copy=structuredClone(game);
+ if(copy.mode==='one')copy.state.deck=[];
+ if(copy.mode==='two'){copy.state.discarded=[];copy.previous=null;}
+ if(copy.mode==='penalty'){if(copy.state.phase===1)copy.state.state.deck=[];else copy.state.state.discarded=[];}
+ return copy;
 }
