@@ -55,3 +55,15 @@ describe('hibernation scheduling',()=>{
  expect(await hub.nextWake(now+1)).toBe(s.queue[0]?.dueAt??now+3600000);
  });
 });
+
+it('broadcasts presence changes when a restored connection expires',async()=>{
+ const {hub,repo}=setup(),a=peer(),b=peer();
+ await hub.connect(a.p,await signed(1),now);
+ await hub.connect(b.p,await signed(2),now+1000);
+ await hub.receive(a.p,JSON.stringify({kind:'roster',seats:['1','2'].map(id=>({id,bot:false}))}),now+1000);
+ const restored=new RealtimeHub(repo,token);
+ restored.restore(a.p,hub.snapshot(a.p)!);restored.restore(b.p,hub.snapshot(b.p)!);
+ await restored.tick(now+3600000);
+ expect(a.closed).toContain(1008);
+ expect(b.messages.at(-1).room.seats.find((s:any)=>s.id==='1').online).toBe(false);
+});
