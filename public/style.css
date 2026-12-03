@@ -63,3 +63,23 @@
 .court-figure{position:absolute;inset:21% 20%;display:grid;place-items:center;border:1px solid currentColor;border-radius:2px;background:linear-gradient(145deg,#e9d8a8,#fff9e8);font-size:1.55em}
 .court-figure::before{content:attr(data-figure)}
 @media(orientation:landscape) and (max-height:500px){.card.pip-card .suit,.card.court-card .suit{top:12px;left:3px}}
+
+/* Approved classic club table */
+:root{--gold:#e0bb70;--card-w:clamp(48px,15vw,86px)}
+#game:not([hidden]){border:3px solid #a87a3d;border-radius:28px;background:radial-gradient(ellipse at 50% 35%,#236342,#073b27 78%,#052b1c);box-shadow:inset 0 0 0 2px #e1bd7160,inset 0 0 55px #001c12,0 3px 12px #0007;padding:12px 8px}
+#opponents .seat.turn{border-color:transparent;background:transparent;box-shadow:none}
+#opponents .seat .avatar{width:42px;height:42px;border:2px solid #d5aa60;background:radial-gradient(circle,#30576c,#102330)}
+#opponents .seat.turn .avatar{box-shadow:0 0 4px 2px #b3ed67,0 0 18px #65df42}
+#opponents .seat .name{border:1px solid #b78b4b;border-radius:20px;padding:2px 12px;background:#082a20;color:#fff4df}
+#opponents .seat .card{margin-top:4px}
+.card{background:linear-gradient(145deg,#fffdf5,#f3e7d0);border-color:#d6c29d}
+.court-figure{background-size:100% 100%;background-repeat:no-repeat;inset:12% 19%;border-color:#8e6e45}
+.court-figure::before{content:none}
+.card.back{background:repeating-conic-gradient(from 45deg,#c59b50 0 8deg,#173b50 8deg 45deg);border:4px solid #f1dfb7;box-shadow:0 2px 0 #b5a27f,0 4px 0 #e1d0ad,0 6px 0 #a18d6a,0 9px 8px #0006}
+#deck{display:flex;flex-direction:column;align-items:center;gap:10px}
+#deck>div{background:#082a20;border:1px solid #b78b4b80;border-radius:16px;padding:2px 12px;font-size:13px}
+#actions #challenge{background:linear-gradient(#a92f2d,#681919);border:2px solid #d6a74e;border-radius:24px;padding:10px 20px;font-size:14px;box-shadow:0 3px 8px #0006}
+#actions{position:relative;align-items:center}
+.game-menu summary{list-style:none;cursor:pointer;border:1px solid #b78b4b80;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;font-size:22px}
+.game-menu-panel{position:absolute;bottom:48px;right:0;z-index:10;background:#102e24;border:1px solid #b78b4b;border-radius:12px;padding:8px;display:grid;gap:6px;box-shadow:0 5px 20px #0008}
+@media(orientation:landscape) and (max-height:500px){:root{--card-w:42px}#opponents .seat .avatar{width:24px;height:24px}#game:not([hidden]){padding:4px}#actions #challenge{padding:5px 14px}}
