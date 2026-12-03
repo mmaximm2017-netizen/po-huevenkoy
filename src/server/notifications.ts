@@ -19,6 +19,6 @@ export function notices(before:Room,after:Room):Notice[]{
  return out;
 }
 export async function sendNotice(token:string,n:Notice,fetcher:typeof fetch=fetch){
- const response=await fetcher('https://api.telegram.org/bot'+token+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:n.id,text:n.text})});
+ const response=await fetcher('https://api.telegram.org/bot'+token+'/sendMessage',{method:'POST',signal:AbortSignal.timeout(5000),headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:n.id,text:n.text})});
  if(!response.ok)throw Error('Telegram notification failed');
 }
