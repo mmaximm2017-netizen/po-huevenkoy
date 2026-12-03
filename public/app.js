@@ -13,10 +13,12 @@ function connect(){
  socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
  socket.onopen=()=>send({kind:'auth',initData:tg.initData});
  socket.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
+ if(m.type==='invitation'){showInvitation();return;}
  if(m.type==='training'){training=m.training;if(!training){inTraining=false;room=sharedRoom;render();}return;}
  if(m.type==='chat'){if(inTraining)return;showMessage(m.actor,m.text);return;}
  if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
- if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);feedback(previous,room);}
+ if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.notificationPreferences)for(const [k,v] of Object.entries(m.notificationPreferences)){if(notificationInputs[k])notificationInputs[k].checked=v;}
+ if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);feedback(previous,room);}
  };
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
@@ -75,8 +77,6 @@ function drag(b,drop,accept){
  b.addEventListener('pointermove',onmove);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',cleanup);
  });
 }
-connect();
-
 function animateAction(previous,next){
  const g=next?.game,p=previous?.game;
  if(!g||!p||g.revision!==p.revision+1||!g.last||g.last.actor===next.actor)return;
@@ -174,7 +174,7 @@ function trainingControls(parent){
  if(g.mode==='finished')button(parent,'Ещё партия',()=>send({kind:'trainingRematch'}));
  else button(parent,g.paused?'Продолжить':'Пауза',()=>send({kind:g.paused?'trainingResume':'trainingPause'}));
  button(parent,'Сохранить и выйти',()=>{send({kind:'trainingPause'});inTraining=false;room=sharedRoom;render();});
- button(parent,'Завершить',()=>{if(confirm('Завершить тренировку?'))send({kind:'trainingEnd'});});
+ button(parent,'Завершить',()=>{send({kind:'trainingEnd'});});
  if(!training.debug)return;
  const speed=node('select');for(const [v,label] of [['normal','×1'],['double','×2'],['instant','Мгновенно'],['step','По шагам']]){const o=node('option','',label);o.value=v;speed.append(o);}speed.value=training.speed;speed.onchange=()=>send({kind:'trainingSpeed',speed:speed.value});parent.append(speed);
  if(training.speed==='step')button(parent,'Шаг бота',()=>send({kind:'trainingStep'}),g.paused);
@@ -191,6 +191,7 @@ function renderAdmin(parent){
  const panel=node('section','admin-panel');panel.append(node('h3','','Участники'));
  for(const id of adminData.allowlist){
  const row=node('div','stat-row');row.append(node('span','',(names[id]||id)+' · '+id));
+ if(id!==sharedRoom.creator)button(row,'Пригласить',()=>send({kind:'invite',target:id}));
  if(id!==sharedRoom.creator)button(row,'Удалить',()=>{if(confirm('Закрыть доступ игроку?'))send({kind:'access',target:id,enabled:false});});
  panel.append(row);
  }
@@ -203,3 +204,22 @@ function renderAdmin(parent){
  for(const g of adminData.games){const row=node('div','stat-row');row.append(node('span','',new Date(g.date).toLocaleDateString('ru-RU')+' · '+(names[g.loser]||g.loser)+' · '+g.points+' очков'));button(row,'Аннулировать',()=>{if(confirm('Аннулировать результат партии?'))send({kind:'annul',gameId:g.id});});panel.append(row);}
  parent.append(panel);
 }
+
+const notificationInputs={};
+settings.append(node('h3','','Уведомления Telegram'));
+for(const [key,label] of [['invite','Приглашения'],['start','Начало партии'],['turn','Ваш ход'],['result','Результаты']]){
+ const row=node('label','stat-row'),input=node('input');input.type='checkbox';input.disabled=false;
+ input.onchange=()=>send({kind:'notificationPreference',notification:key,enabled:input.checked});
+ notificationInputs[key]=input;row.append(node('span','',label),input);settings.append(row);
+}
+const invitation=node('section','preferences');invitation.hidden=true;
+function showInvitation(){
+ invitation.replaceChildren(node('strong','','Приглашение в общую комнату'));
+ if(inTraining){
+ button(invitation,'Сохранить и перейти',()=>{send({kind:'trainingPause'});inTraining=false;room=sharedRoom;invitation.hidden=true;render();});
+ button(invitation,'Завершить и перейти',()=>{send({kind:'trainingEnd'});invitation.hidden=true;});
+ }else button(invitation,'Перейти',()=>{invitation.hidden=true;room=sharedRoom;render();});
+ button(invitation,'Отклонить',()=>{invitation.hidden=true;});invitation.hidden=false;
+}
+settings.after(invitation);
+connect();
