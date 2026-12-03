@@ -14,4 +14,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8080 --directory public &
-          npx playwright test tests/mobile.spec.cjs --workers=1
+          npx playwright test tests/mobile.spec.cjs --workers=1 --trace retain-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
