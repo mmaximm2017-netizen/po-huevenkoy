@@ -1,3 +1,4 @@
+import {ranking,profile} from './rating';
 import {authenticateTelegram} from './telegram-auth';
 import {execute} from './api';
 import {parseCommand} from './commands';
@@ -5,17 +6,17 @@ import {roomView} from './view';
 import {botTick} from './service';
 import type {Repository} from './storage';
 export interface Peer{send(message:string):void;close(code:number,reason:string):void;}
-type Client={id:string;peer:Peer;window:number;requests:number;expires:number};
+type Client={name:string;id:string;peer:Peer;window:number;requests:number;expires:number};
 export class RealtimeHub{
  private clients=new Map<Peer,Client>();
  private tail:Promise<unknown>=Promise.resolve();
  constructor(private repo:Repository,private token:string){}
  private serial<T>(fn:()=>Promise<T>):Promise<T>{const task=this.tail.then(fn);this.tail=task.catch(()=>undefined);return task;}
  connect(peer:Peer,initData:string,now=Date.now()){return this.serial(async()=>{
- const {id}=await authenticateTelegram(initData,this.token,Math.floor(now/1000));
+ const {id,name}=await authenticateTelegram(initData,this.token,Math.floor(now/1000));
  if(this.clients.has(peer))throw Error('Already connected');
  await execute(this.repo,id,{kind:'presence',connected:true},now);
- this.clients.set(peer,{id,peer,window:now,requests:0,expires:now+3600000});
+ this.clients.set(peer,{id,name,peer,window:now,requests:0,expires:now+3600000});
  await this.broadcast();
  });}
  receive(peer:Peer,message:string,now=Date.now()){return this.serial(async()=>{
@@ -49,7 +50,7 @@ export class RealtimeHub{
  const {service}=await this.repo.read();
  for(const c of [...this.clients.values()]){
  if(!service.room.allowlist.includes(c.id)){this.clients.delete(c.peer);c.peer.close(1008,'Forbidden');continue;}
- try{c.peer.send(JSON.stringify({type:'state',room:roomView(service.room,c.id)}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
+ try{c.peer.send(JSON.stringify({type:'state',room:roomView(service.room,c.id),names:Object.fromEntries([...this.clients.values()].map(x=>[x.id,x.name])),ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id)}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
  }
  }
 }
