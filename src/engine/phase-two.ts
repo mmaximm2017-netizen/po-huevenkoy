@@ -2,7 +2,7 @@ import { followsRank, beats, trumpFromLast, type Card, type Trump } from './card
 import type { PhaseOne } from './phase-one';
 export type PhaseTwo = {
  hands: Card[][]; table: Card[]; discarded: Card[]; turn: number; trump: Trump;
- active?: number[]; threshold: number; pendingDiscard: boolean; pendingDefeat: number | null;
+ active?: number[]; pendingDraw?:boolean; threshold: number; pendingDiscard: boolean; pendingDefeat: number | null;
  last: { actor: number; kind: 'play' | 'take'; card: Card; violation: boolean } | null;
 };
 export type PhaseTwoAction = {kind:'play'; index:number} | {kind:'take'};
@@ -28,6 +28,13 @@ export function startPhaseTwo(previous: PhaseOne): PhaseTwo {
  if(!s.hands[s.turn].length) s.turn=nextActive(s,s.turn);
  return s;
 }
+// A discard needs a chain of distinct cards of the current threshold length.
+export function canEverDiscard(s:PhaseTwo):boolean {
+ const cards=[...s.hands.flat(),...s.table];
+ const memo=new Map<number,number>();
+ function depth(i:number):number{const cached=memo.get(i);if(cached!==undefined)return cached;let n=1;for(let j=0;j<cards.length;j++)if(beats(cards[j],cards[i],s.trump))n=Math.max(n,1+depth(j));memo.set(i,n);return n;}
+ return cards.some((_,i)=>depth(i)>=s.threshold);
+}
 export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction):PhaseTwo {
  if(actor!==state.turn || !activePlayers(state).includes(actor) || state.pendingDefeat!==null) throw Error('Action unavailable');
  const s:PhaseTwo=structuredClone(state);
@@ -40,7 +47,7 @@ export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction)
   s.last={actor,kind:'play',card,violation:top!==undefined&&!beats(card,top,s.trump)};
   s.table.push(card);
   s.pendingDiscard=s.table.length===s.threshold;
-  if(s.pendingDiscard){const remaining=s.active.filter(i=>s.hands[i].length);s.turn=hand.length?actor:remaining.find(i=>i>actor)??remaining[0]??actor;if(remaining.length===1)s.pendingDefeat=remaining[0];if(!remaining.length)s.pendingDefeat=actor;}else s.turn=nextActive(s,actor);
+  if(s.pendingDiscard){const remaining=s.active.filter(i=>s.hands[i].length);s.turn=hand.length?actor:remaining.find(i=>i>actor)??remaining[0]??actor;if(remaining.length===1)s.pendingDefeat=remaining[0];if(!remaining.length){s.pendingDefeat=actor;s.pendingDraw=true;}}else s.turn=nextActive(s,actor);
  }else if(action.kind==='take'){
   if(!top) throw Error('Empty table: '+JSON.stringify({actor,active:s.active,sizes:s.hands.map(h=>h.length),threshold:s.threshold,previousDiscard:state.pendingDiscard}));
   const violation=hand.some(card=>beats(card,top,s.trump));
@@ -52,6 +59,6 @@ export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction)
    for(let k=1;k<=s.hands.length;k++){const i=(actor+k)%s.hands.length;if(s.active.includes(i)&&s.hands[i].length){s.turn=i;break;}}
   }
  }else throw Error('Unknown action');
- 
+ if(!s.pendingDiscard&&s.pendingDefeat===null&&!canEverDiscard(s)){s.pendingDraw=true;s.pendingDefeat=s.turn;}
  return s;
 }
