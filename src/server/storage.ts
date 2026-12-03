@@ -13,7 +13,7 @@ export class Repository{
  const task=this.tail.then(async()=>{
  const current=await this.storage.read()??this.initial();
  const {db,result}=await operation(structuredClone(current));
- await this.storage.write(structuredClone(db));
+ if(JSON.stringify(current)!==JSON.stringify(db))await this.storage.write(structuredClone(db));
  return result;
  });
  this.tail=task.catch(()=>undefined);
