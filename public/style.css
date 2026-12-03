@@ -83,3 +83,30 @@
 .game-menu summary{list-style:none;cursor:pointer;border:1px solid #b78b4b80;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;font-size:22px}
 .game-menu-panel{position:absolute;bottom:48px;right:0;z-index:10;background:#102e24;border:1px solid #b78b4b;border-radius:12px;padding:8px;display:grid;gap:6px;box-shadow:0 5px 20px #0008}
 @media(orientation:landscape) and (max-height:500px){:root{--card-w:42px}#opponents .seat .avatar{width:24px;height:24px}#game:not([hidden]){padding:4px}#actions #challenge{padding:5px 14px}}
+
+/* Classic club lobby */
+#lobby{padding:16px 8px;flex:1;background:radial-gradient(ellipse at 50% 20%,#174b32,#09271d 80%);border-radius:24px;margin-top:12px}
+.lobby-logo{text-align:center;padding:12px 0 20px}
+.logo-fan{display:flex;justify-content:center;height:76px;padding-top:8px}
+.logo-fan span{display:grid;place-items:start;width:45px;height:65px;margin:0 -5px;padding:5px;border:1px solid #d5bd90;border-radius:6px;background:#fff3dc;color:#17221e;font:bold 21px Georgia,serif;box-shadow:0 3px 6px #0006;transform:rotate(-19deg)}
+.logo-fan span:nth-child(2){transform:rotate(-6deg);color:#a6232b}
+.logo-fan span:nth-child(3){transform:rotate(6deg)}
+.logo-fan span:nth-child(4){transform:rotate(19deg);color:#a6232b}
+.logo-title{position:relative;margin:-12px auto 0;width:fit-content;padding:9px 16px;border:2px solid #d8aa58;border-radius:18px;background:linear-gradient(#322719,#100e09);color:#f4ce7c;font:bold italic clamp(23px,7vw,42px) Georgia,serif;text-shadow:0 2px #684419;box-shadow:0 4px 12px #0008}
+.logo-suits{font-size:23px;letter-spacing:7px;color:#d9b469;margin-top:8px}
+#lobby h1{font-size:18px;text-align:center;margin:0;padding:12px;border:1px solid #cba35f;border-radius:18px 18px 0 0;background:#092d21;color:#f5e1b5}
+#roster{padding:12px 8px;border-inline:1px solid #cba35f;background:#092d21}
+.lobby-members{display:flex;justify-content:space-around;gap:4px;flex-wrap:wrap}
+.lobby-member{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;flex:1;font-size:12px}
+.lobby-member .avatar{width:clamp(38px,13vw,64px);height:clamp(38px,13vw,64px);border:2px solid #d6aa59;font-size:25px;box-shadow:0 3px 8px #0006}
+.lobby-member strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.member-state{font-size:10px;color:#b5b8ad}.member-state.ready{color:#9edb7d}
+.vacant{opacity:.55}
+#lobby-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px;border:1px solid #cba35f;border-top:0;border-radius:0 0 18px 18px;background:#092d21}
+#lobby-controls button,#lobby-controls select{border:1px solid #bd9552;border-radius:12px;background:linear-gradient(#214a35,#0b2b20);color:#f5e0b2;padding:11px 6px;font-size:13px;min-width:0}
+#lobby-controls .lobby-start{grid-column:1/-1;grid-row:2;background:linear-gradient(#b63b31,#681919);border:2px solid #e1b45e;font-weight:700;font-size:20px;border-radius:24px;box-shadow:0 3px 9px #0007}
+#lobby-controls .lobby-training{grid-column:1/-1;grid-row:3;font-size:17px;font-weight:600;border-radius:24px}
+#lobby-controls .lobby-rating{grid-row:4}
+#lobby-controls .lobby-admin{grid-row:4}
+#lobby-controls .training-picker,#lobby-controls .debug-panel{grid-column:1/-1}
+@media(orientation:landscape) and (max-height:500px){.lobby-logo{padding:0 0 8px}.logo-fan{display:none}.logo-title{margin:0 auto;font-size:24px}.logo-suits{display:none}#lobby{padding:6px}#lobby-controls{gap:4px;padding:6px}#lobby-controls button{padding:5px}}
