@@ -22,7 +22,7 @@ export class RealtimeHub{
  const times=[...this.clients.values()].map(c=>c.expires);
  const add=(s:typeof room.session)=>{if(!s||s.paused||s.game.mode==='finished'||s.speed==='step')return;if(s.queue.length)times.push(s.queue[0].dueAt);else if(s.bots.length&&s.plannedRevision!==s.game.revision)times.push(now+1);};
  if(room.deadline!==null)times.push(room.deadline);add(room.session);
- for(const id of new Set([...this.clients.values()].map(c=>c.id)))add(db.training[id]?.session??null);
+ for(const id of new Set([...this.clients.values()].map(c=>c.id))){const session=db.training[id]?.session;if(session&&!session.paused&&session.game.mode!=='finished'&&room.session&&room.session.game.mode!=='finished'&&room.seats.some(s=>!s.bot&&s.id===id))times.push(now+1);else add(session??null);}
  return times.length?Math.max(now+1,Math.min(...times)):null;
  }
  private serial<T>(fn:()=>Promise<T>):Promise<T>{const task=this.tail.then(fn);this.tail=task.catch(()=>undefined);return task;}
@@ -84,8 +84,8 @@ export class RealtimeHub{
  }
  disconnect(peer:Peer,now=Date.now()){return this.serial(async()=>{await this.remove(peer,now);await this.broadcast();});}
  tick(now=Date.now()){return this.serial(async()=>{
- for(const c of [...this.clients.values()])if(now>=c.expires){await this.remove(c.peer,now);c.peer.close(1008,'Expired');}
  const previous=await this.repo.read();
+ for(const c of [...this.clients.values()])if(now>=c.expires){await this.remove(c.peer,now);c.peer.close(1008,'Expired');}
  const before=previous.service.room;
  await this.repo.transact(db=>{
  const training={...db.training};
