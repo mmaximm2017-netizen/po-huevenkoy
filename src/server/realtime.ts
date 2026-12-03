@@ -26,7 +26,17 @@ export class RealtimeHub{
  if(now-c.window>=1000){c.window=now;c.requests=0;}
  if(++c.requests>12||message.length>32768){peer.send(JSON.stringify({type:'error',error:'Rate or size limit'}));return;}
  try{
- const command=parseCommand(JSON.parse(message));
+ const raw=JSON.parse(message);
+ if(raw?.kind==='chat'||raw?.kind==='reaction'){
+ const {service}=await this.repo.read();
+ const view=roomView(service.room,c.id),g=view.game;
+ if(view.actor<0||!g||g.mode==='finished'||(g.mode==='two'&&g.sizes[view.actor]===0)||(g.mode==='penalty'&&g.phase===2&&g.sizes[view.actor]===0))throw Error('Chat unavailable');
+ const value=typeof raw.text==='string'?raw.text.trim():'';
+ if(!value||value.length>120||(raw.kind==='reaction'&&!['👍','😂','😡','👏','🤔'].includes(value)))throw Error('Invalid message');
+ for(const recipient of this.clients.values())if(service.room.allowlist.includes(recipient.id))try{recipient.peer.send(JSON.stringify({type:'chat',actor:view.actor,text:value}));}catch{}
+ return;
+ }
+ const command=parseCommand(raw);
  if(command.kind==='presence')throw Error('Presence is managed by transport');
  const result=await execute(this.repo,c.id,command,now);
  peer.send(JSON.stringify({type:'result',...result}));
