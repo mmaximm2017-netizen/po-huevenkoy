@@ -64,7 +64,7 @@ export function applyGame(g:Game,actor:number,action:GameAction,expectedRevision
  case 'two':
   if(action.kind==='challenge')next=settle(g,g.previous?challengeOne(g.previous,actor):challengeTwo(g.state,actor));
   else if(action.kind==='two')next={count:g.count,revision:g.revision,mode:'two',state:applyPhaseTwo(g.state,actor,action.action),previous:null};
-  else if(action.kind==='confirm'&&g.state.pendingDefeat===actor)next=result(g,actor,g.state.hands[actor].length);
+  else if(action.kind==='confirm'&&g.state.pendingDefeat===actor)next=result(g,g.state.hands.every(h=>!h.length)?-1:actor,g.state.hands[actor].length);
   else throw Error('Action unavailable');
   break;
  }
