@@ -21,7 +21,7 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await expect(page.locator('#hand .card')).toHaveText(['6♣','Т♠','9♥']);
  await expect(page.locator('#challenge')).toBeEnabled();
  await page.locator('#hand .card').nth(1).click();
- await page.getByRole('button',{name:'Положить карту',exact:true}).click();
+ await page.locator('#cards .card').first().click();
  expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'move',revision:1,action:{kind:'two',action:{kind:'play',index:2}}});
  const source=await page.locator('#hand .card').first().boundingBox();
  const target=await page.locator('#table').boundingBox();
