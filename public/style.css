@@ -163,3 +163,5 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 .card.original-face{background-color:white;background-size:100% 100%;background-repeat:no-repeat;background-position:center;border:0;border-radius:5px}
 .card.original-face > span{opacity:0}
 .card.original-face::before,.card.original-face::after{content:none!important}
+
+.card.original-face{padding:0!important;overflow:hidden;background-image:none!important;display:grid;place-items:center}.card.original-face .face-image{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:fill;pointer-events:none}.card.original-face{position:relative}
