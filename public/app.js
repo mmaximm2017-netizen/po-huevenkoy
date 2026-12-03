@@ -49,7 +49,7 @@ function render(){
  if(g.pendingDefeat===a)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
  }
  if(g.mode==='penalty'&&g.awaiting.includes(a)){g.own.forEach((c,i)=>hand.append(card(c,()=>move({kind:'penalty',index:i}))));button(actions,'Не давать карту',()=>move({kind:'penalty',index:null}));}
- if(a>=0&&g.mode!=='penalty'&&(g.mode==='one'||g.sizes[a]>0)&&g.last&&g.last.actor!==a)button(actions,'По хуёвенькой',()=>move({kind:'challenge'}),g.paused);
+ if(a>=0&&g.mode!=='penalty'&&(g.mode==='one'||g.phaseOneClosing||g.sizes[a]>0)&&g.last&&g.last.actor!==a)button(actions,'По хуёвенькой',()=>move({kind:'challenge'}),g.paused);
  if(g.paused){if(admin)button(actions,'Продолжить',()=>send({kind:'resume'}));if(a>=0||admin)button(actions,'Завершить',()=>send({kind:'terminate'}));}
 }
 function drag(b,drop,accept){
