@@ -39,7 +39,8 @@ describe('integrated game',()=>{
  g=act(g,actor,{kind:'one',action:{kind:'place',target:target<0?actor:target}});
  }else{
  const c=s.stacks[actor].at(-1);
- const can=c&&s.stacks.some((h,i)=>i!==actor&&h.length&&c.rank===(h.at(-1)!.rank===14?6:h.at(-1)!.rank+1));
+ const mustDraw=s.last?.kind==='place'&&s.last.actor===actor&&s.last.target===actor;
+ const can=!mustDraw&&c&&s.stacks.some((h,i)=>i!==actor&&h.length&&c.rank===(h.at(-1)!.rank===14?6:h.at(-1)!.rank+1));
  g=act(g,actor,{kind:'one',action:{kind:can?'takeOwn':'draw'}});
  }
  }else if(g.mode==='two'){
@@ -51,7 +52,7 @@ describe('integrated game',()=>{
  g=act(g,s.turn,{kind:'two',action:index<0?{kind:'take'}:{kind:'play',index}});
  }else throw Error('Unexpected penalty');
  }
- expect(g.mode, `count=${count}, seed=${seed}, revision=${g.revision}`).toBe('finished');
+ expect(g.mode, `count=${count}, seed=${seed}, revision=${g.revision}, state=${g.mode==='two'?JSON.stringify(g.state):g.mode}`).toBe('finished');
  if(g.mode==='finished'){if(g.loser<0){expect(g.remaining).toBe(0);expect(g.points).toEqual(Array(count).fill(0));}else expect(g.points[g.loser]).toBe(g.remaining*(count-1));}
  }
  });
