@@ -72,7 +72,7 @@ export class RealtimeHub{
  const {service,identities={},training}=await this.repo.read();
  for(const c of [...this.clients.values()]){
  if(!service.room.allowlist.includes(c.id)){this.clients.delete(c.peer);c.peer.close(1008,'Forbidden');continue;}
- try{c.peer.send(JSON.stringify({type:'state',training:training[c.id]?trainingView(training[c.id]):null,room:roomView(service.room,c.id),names:Object.fromEntries(Object.entries(identities).map(([id,v])=>[id,v.name])),photos:Object.fromEntries(Object.entries(identities).filter(([,v])=>v.photo).map(([id,v])=>[id,v.photo])),ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id),profiles:{3:profile(service.ledger,c.id,3),4:profile(service.ledger,c.id,4)}}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
+ try{c.peer.send(JSON.stringify({type:'state',admin:c.id===service.room.creator?{allowlist:service.room.allowlist,games:service.ledger.games.filter(g=>!g.annulled).slice(-100).reverse()}:null,training:training[c.id]?trainingView(training[c.id]):null,room:roomView(service.room,c.id),names:Object.fromEntries(Object.entries(identities).map(([id,v])=>[id,v.name])),photos:Object.fromEntries(Object.entries(identities).filter(([,v])=>v.photo).map(([id,v])=>[id,v.photo])),ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id),profiles:{3:profile(service.ledger,c.id,3),4:profile(service.ledger,c.id,4)}}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
  }
  }
 }
