@@ -4,3 +4,5 @@
 .avatar{display:inline-flex;width:32px;height:32px;border-radius:50%;object-fit:cover;align-items:center;justify-content:center;background:#284e40;border:1px solid #c8ab7280;font-size:14px}.history-row{font-size:12px;padding:8px 0;border-bottom:1px solid #ffffff18;overflow-wrap:anywhere}
 
 .preferences{padding:10px 14px;border:1px solid #ffffff24;border-radius:12px;margin-top:8px}.preferences input{accent-color:#c8ab72}header button{padding:4px 9px;font-size:16px}
+
+.seat{position:relative}.chat-bubble{position:absolute;z-index:5;top:28px;left:50%;transform:translateX(-50%);width:max-content;max-width:130px;padding:6px 9px;border-radius:10px;background:#f4efe3;color:#17221e;font-size:12px;overflow-wrap:anywhere;box-shadow:0 3px 12px #0005}.chat-panel{padding:6px;background:#163b2f;border-radius:12px}.chat-panel form,.reactions{display:flex;gap:6px;justify-content:center}.chat-panel input{min-width:0;flex:1;background:#102d25;color:inherit;border:1px solid #ffffff30;border-radius:8px;padding:8px;font:inherit}.reactions{margin-top:5px}.reactions button{padding:5px 10px}
