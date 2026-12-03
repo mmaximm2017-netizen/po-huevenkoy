@@ -7,6 +7,8 @@ let visualQueue=Promise.resolve(),animating=false;
 let socket,room,selected=null,retry=1000,stats=null,names={},photos={},showStats=false,format=3,profileFormat='all';
 const send=c=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(c));};
 const move=action=>{if(!animating&&room?.game&&!room.game.paused)send({kind:inTraining?'trainingMove':'move',revision:room.game.revision,action});};
+let pendingOwnTarget=null;
+const transferOwn=target=>{if(animating||room?.game?.held||room?.game?.turn!==room?.actor||target===room.actor||!room.game.tops[target])return;pendingOwnTarget=target;one('takeOwn');};
 const one=(kind,target)=>move({kind:'one',action:{kind,...(target===undefined?{}:{target})}});
 const two=(kind,index)=>move({kind:'two',action:{kind,...(index===undefined?{}:{index})}});
 function connect(){
@@ -17,9 +19,9 @@ function connect(){
  if(m.type==='invitation'){showInvitation();return;}
  if(m.type==='training'){training=m.training;if(!training){inTraining=false;room=sharedRoom;render();}return;}
  if(m.type==='chat'){if(inTraining)return;showMessage(m.actor,m.text);return;}
- if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
+ if(m.type==='error'){pendingOwnTarget=null;$('notice').textContent='Действие отклонено';return;}
  if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(previous?.game?.revision!==room?.game?.revision||previous?.game?.mode!==room?.game?.mode)selected=null;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.notificationPreferences)for(const [k,v] of Object.entries(m.notificationPreferences)){if(notificationInputs[k])notificationInputs[k].checked=v;}
- if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;await animateAction(previous,room);render();feedback(previous,room);}
+ if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;await animateAction(previous,room);render();feedback(previous,room);if(pendingOwnTarget!==null){const target=pendingOwnTarget;pendingOwnTarget=null;if(room.game?.mode==='one'&&room.game.turn===room.actor&&room.game.held?.source==='own'&&room.game.tops[target])one('place',target);}}
  }).catch(()=>{animating=false;render();});};
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
@@ -49,11 +51,11 @@ function render(){
  $('table').onclick=null;
  const turn=g.turn===a&&a>=0&&!g.paused;
  $('game').dataset.count=String(room.seats.length);
- room.seats.forEach((s,i)=>{const el=node('div','seat'+(g.turn===i?' turn':''));el.dataset.target=String(i);el.dataset.position=String((i-(a<0?0:a)+room.seats.length)%room.seats.length);el.append(avatar(s,i));el.append(node('div','name',name(s,i)),node('div','',String(g.sizes?.[i]??0)+' '+cardWord(g.sizes?.[i]??0)));if(g.mode==='one'||g.mode==='penalty'&&g.phase===1){const top=g.tops?.[i];if(top){const b=card(top,()=>{if(g.mode==='one'&&turn){if(g.held)one('place',i);else if(i===a)one('takeOwn');}});el.append(b);}else if(i===a&&g.mode==='one'&&g.held&&turn){const slot=node('button','empty-stack','＋');slot.type='button';slot.setAttribute('aria-label','Положить в свою стопку');slot.onclick=()=>one('place',i);el.append(slot);}}if(g.mode==='one'&&turn&&g.held&&(g.tops?.[i]||i===a))el.onclick=e=>{if(!e.target.closest('button'))one('place',i);};opponents.append(el);});
+ room.seats.forEach((s,i)=>{const el=node('div','seat'+(g.turn===i?' turn':''));el.dataset.target=String(i);el.dataset.position=String((i-(a<0?0:a)+room.seats.length)%room.seats.length);el.append(avatar(s,i));el.append(node('div','name',name(s,i)),node('div','',String(g.sizes?.[i]??0)+' '+cardWord(g.sizes?.[i]??0)));if(g.mode==='one'||g.mode==='penalty'&&g.phase===1){const top=g.tops?.[i];if(top){const b=card(top,()=>{if(g.mode==='one'&&turn){if(g.held)one('place',i);else if(i===a){selected=selected===-1?null:-1;render();}else if(selected===-1)transferOwn(i);}});if(g.mode==='one'&&turn&&i===a&&!g.held){if(selected===-1)b.classList.add('selected');drag(b,target=>transferOwn(Number(target.closest('[data-target]').dataset.target)),target=>{const t=target?.closest('[data-target]');return !!t&&Number(t.dataset.target)!==a&&!!g.tops[Number(t.dataset.target)];});}el.append(b);}else if(i===a&&g.mode==='one'&&g.held&&turn){const slot=node('button','empty-stack','＋');slot.type='button';slot.setAttribute('aria-label','Положить в свою стопку');slot.onclick=()=>one('place',i);el.append(slot);}}if(g.mode==='one'&&turn&&(g.tops?.[i]||i===a))el.onclick=e=>{if(!e.target.closest('button')){if(g.held)one('place',i);else if(selected===-1&&i!==a)transferOwn(i);}};opponents.append(el);});
  $('status').textContent=g.paused?'Партия приостановлена':g.mode==='penalty'?'Штраф':turn?'Ваш ход':g.turn===undefined?'Ожидание':'Ход: '+name(room.seats[g.turn],g.turn);
  if(g.mode==='one'){
  if(g.deckCount){deck.append(card(null,()=>{if(turn&&!g.held)one('draw');}),node('div','',String(g.deckCount)));}
- if(g.held){const b=card(g.held.card);if(turn)drag(b,el=>one('place',Number(el.closest('[data-target]').dataset.target)),el=>!!el?.closest('[data-target]'));cards.append(b);}
+ if(g.held){const b=card(g.held.card);if(turn)drag(b,el=>one('place',Number(el.closest('[data-target]').dataset.target)),el=>!!el?.closest('[data-target]'));if(g.held.source==='own'){const origin=opponents.querySelector('[data-target="'+g.turn+'"]');origin?.querySelector('.card')?.remove();origin?.append(b);}else cards.append(b);}
  if(g.finalRecipient!==null&&a>=0&&g.sizes[a]>0)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
  }
  if(g.mode==='two'){
@@ -87,9 +89,10 @@ function drag(b,drop,accept){
 async function animateAction(previous,next){
  const g=next?.game,p=previous?.game;
  if(!g||!p||g.revision!==p.revision+1||!g.last||g.mode==='penalty'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const last=g.last,seat=i=>document.querySelector('[data-target="'+i+'"]');
+ const last=g.last;if(last.kind==='takeOwn')return;
+ const seat=i=>document.querySelector('[data-target="'+i+'"]');
  const center=$('cards'),origin=seat(last.actor);
- const source=last.kind==='draw'?($('deck').querySelector('.card')||$('deck')):last.kind==='take'?(center.querySelector('.card')||center):last.kind==='place'?(center.querySelector('.card')||center):last.kind==='play'&&last.actor===previous.actor?([...$('hand').querySelectorAll('.card')].find((el,i)=>p.own?.[Number(el.dataset.handIndex)]?.rank===last.card?.rank&&p.own?.[Number(el.dataset.handIndex)]?.suit===last.card?.suit)||origin):(origin?.querySelector('.card')||origin);
+ const source=last.kind==='draw'?($('deck').querySelector('.card')||$('deck')):last.kind==='take'?(center.querySelector('.card')||center):last.kind==='place'?(p.held?.source==='own'?(origin?.querySelector('.card')||origin):(center.querySelector('.card')||center)):last.kind==='play'&&last.actor===previous.actor?([...$('hand').querySelectorAll('.card')].find((el,i)=>p.own?.[Number(el.dataset.handIndex)]?.rank===last.card?.rank&&p.own?.[Number(el.dataset.handIndex)]?.suit===last.card?.suit)||origin):(origin?.querySelector('.card')||origin);
  const destination=last.kind==='place'?seat(last.target):last.kind==='take'?seat(last.actor):center;
  const target=last.kind==='place'?(destination?.querySelector('.card')||destination):destination;
  if(!source||!target||!last.card)return;
