@@ -62,3 +62,23 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  expect(errors).toEqual([]);
  });
 }
+
+test('accusation verdict and final gift animation',async({page})=>{
+ await page.setViewportSize({width:393,height:740});
+ await page.route('https://telegram.org/**',r=>r.fulfill({body:'',contentType:'application/javascript'}));
+ await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'test',initDataUnsafe:{user:{id:1}},ready(){},expand(){}}};window.WebSocket=class{static OPEN=1;readyState=1;constructor(){window.mockSocket=this;}send(){}};});
+ await page.goto('http://127.0.0.1:8080');
+ await page.waitForFunction(()=>window.mockSocket?.onmessage);
+ await page.evaluate(()=>{window.pushGame=game=>window.mockSocket.onmessage({data:JSON.stringify({type:'state',room:{actor:0,creator:'1',seats:[{id:'1',online:true},{id:'2',bot:true},{id:'3',bot:true}],game}})});window.pushGame({mode:'one',revision:1,turn:1,sizes:[1,1,1],tops:[{rank:6,suit:'clubs'},{rank:7,suit:'clubs'},{rank:8,suit:'clubs'}],deckCount:20,held:null});});
+ await expect(page.locator('#game')).toBeVisible();
+ await page.evaluate(()=>window.pushGame({mode:'penalty',phase:1,revision:2,offender:1,accuser:2,accused:1,correct:true,reason:'Взял карту из колоды, хотя мог переложить свою',accusationUntil:Date.now()+3000,awaiting:[2],own:[],sizes:[1,2,1],tops:[{rank:6,suit:'clubs'},{rank:7,suit:'clubs'},{rank:8,suit:'clubs'}]}));
+ await expect(page.locator('.accusation-panel')).toContainText('Бот 3 → Бот 2');
+ await expect(page.locator('.accusation-panel')).toContainText('Обвинение подтверждено');
+ await expect(page.locator('.accusation-panel')).toContainText('Взял карту из колоды');
+ await expect(page.locator('.accusation-arrow')).toHaveCount(1);
+ await expect(page.locator('.accusation-panel')).toHaveCount(0,{timeout:5000});
+ await page.evaluate(()=>window.pushGame({mode:'one',revision:3,turn:2,sizes:[1,3,0],tops:[{rank:6,suit:'clubs'},{rank:7,suit:'clubs'},null],deckCount:20,held:null,publicGift:{actor:2,offender:1,card:{rank:8,suit:'clubs'},revision:3}}));
+ await expect(page.locator('body > .card')).toHaveCount(1);
+ await expect(page.locator('body > .card')).toHaveCount(0);
+ await expect(page.locator('#status')).toHaveText('Ход: Бот 3');
+});
