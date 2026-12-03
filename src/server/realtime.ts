@@ -1,3 +1,5 @@
+import {trainingCommand,trainingView} from './training-service';
+import {pause,plan,tick} from '../engine/bot-session';
 import {ranking,profile} from './rating';
 import {authenticateTelegram} from './telegram-auth';
 import {execute} from './api';
@@ -27,6 +29,7 @@ export class RealtimeHub{
  if(++c.requests>12||message.length>32768){peer.send(JSON.stringify({type:'error',error:'Rate or size limit'}));return;}
  try{
  const raw=JSON.parse(message);
+ if(typeof raw?.kind==='string'&&raw.kind.startsWith('training')){const result=await trainingCommand(this.repo,c.id,raw,now);peer.send(JSON.stringify({type:'training',training:result}));await this.broadcast();return;}
  if(raw?.kind==='chat'||raw?.kind==='reaction'){
  const {service}=await this.repo.read();
  const view=roomView(service.room,c.id),g=view.game;
@@ -48,20 +51,28 @@ export class RealtimeHub{
  this.clients.delete(peer);
  if(![...this.clients.values()].some(x=>x.id===c.id)){
  const db=await this.repo.read();
+ await this.repo.transact(db=>{const save=db.training[c.id];return {db:save?{...db,training:{...db.training,[c.id]:{...save,session:pause(save.session,true),savedAt:now}}}:db,result:null};});
  if(db.service.room.allowlist.includes(c.id))await execute(this.repo,c.id,{kind:'presence',connected:false},now);
  }
  }
  disconnect(peer:Peer,now=Date.now()){return this.serial(async()=>{await this.remove(peer,now);await this.broadcast();});}
  tick(now=Date.now()){return this.serial(async()=>{
  for(const c of [...this.clients.values()])if(now>=c.expires){await this.remove(c.peer,now);c.peer.close(1008,'Expired');}
- await this.repo.transact(db=>({db:{...db,service:botTick(db.service,now)},result:null}));
+ await this.repo.transact(db=>{
+ const training={...db.training};
+ for(const id of new Set([...this.clients.values()].map(c=>c.id))){
+ const save=training[id];if(!save||!db.service.room.allowlist.includes(id)||save.session.paused||save.session.game.mode==='finished')continue;
+ const session=tick(plan(save.session,now),now);training[id]={...save,session,savedAt:now};
+ }
+ return {db:{...db,training,service:botTick(db.service,now)},result:null};
+ });
  await this.broadcast();
  });}
  private async broadcast(){
- const {service,identities={}}=await this.repo.read();
+ const {service,identities={},training}=await this.repo.read();
  for(const c of [...this.clients.values()]){
  if(!service.room.allowlist.includes(c.id)){this.clients.delete(c.peer);c.peer.close(1008,'Forbidden');continue;}
- try{c.peer.send(JSON.stringify({type:'state',room:roomView(service.room,c.id),names:Object.fromEntries(Object.entries(identities).map(([id,v])=>[id,v.name])),photos:Object.fromEntries(Object.entries(identities).filter(([,v])=>v.photo).map(([id,v])=>[id,v.photo])),ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id),profiles:{3:profile(service.ledger,c.id,3),4:profile(service.ledger,c.id,4)}}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
+ try{c.peer.send(JSON.stringify({type:'state',training:training[c.id]?trainingView(training[c.id]):null,room:roomView(service.room,c.id),names:Object.fromEntries(Object.entries(identities).map(([id,v])=>[id,v.name])),photos:Object.fromEntries(Object.entries(identities).filter(([,v])=>v.photo).map(([id,v])=>[id,v.photo])),ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id),profiles:{3:profile(service.ledger,c.id,3),4:profile(service.ledger,c.id,4)}}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
  }
  }
 }
