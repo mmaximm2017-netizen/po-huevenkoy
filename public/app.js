@@ -29,6 +29,12 @@ function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.classNa
 function button(parent,label,fn,disabled=false){const b=node('button','',label);b.type='button';b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
 const suits={clubs:'♣',diamonds:'♦',hearts:'♥',spades:'♠'},ranks={11:'В',12:'Д',13:'К',14:'Т'};
 function sortedHand(cards){const order=['clubs','diamonds','spades','hearts'];return cards.map((c,i)=>({c,i})).sort((a,b)=>order.indexOf(a.c.suit)-order.indexOf(b.c.suit)||a.c.rank-b.c.rank);}
+function appendHandCard(hand,c,b,grouped=true){
+ if(!grouped){hand.append(b);return;}
+ let row=hand.querySelector('[data-suit-row="'+c.suit+'"]');
+ if(!row){row=node('div','suit-row');row.dataset.suitRow=c.suit;const label=node('span','suit-row-label',c.suit==='spades'?'♤':suits[c.suit]);if(['hearts','diamonds'].includes(c.suit))label.classList.add('red');row.append(label,node('div','suit-row-cards'));hand.append(row);}
+ const cards=row.lastElementChild;cards.append(b);cards.style.setProperty('--count',String(cards.children.length));
+}
 const pipLayouts={6:[[25,23],[75,23],[25,50],[75,50],[25,77],[75,77]],7:[[25,23],[75,23],[50,36],[25,50],[75,50],[25,77],[75,77]],8:[[25,23],[75,23],[50,36],[25,50],[75,50],[50,64],[25,77],[75,77]],9:[[25,20],[75,20],[25,40],[75,40],[50,50],[25,60],[75,60],[25,80],[75,80]],10:[[25,20],[75,20],[50,30],[25,40],[75,40],[25,60],[75,60],[50,70],[25,80],[75,80]]};
 function card(c,fn){const b=node('button','card'+(!c?' back':(['hearts','diamonds'].includes(c.suit)?' red':'')));b.type='button';if(c){if(c.suit==='spades')b.classList.add('spade-outline');b.dataset.rank=String(ranks[c.rank]??c.rank);b.dataset.corner=b.dataset.rank+(c.suit==='spades'?'♤':suits[c.suit]);b.append(node('span','rank',String(ranks[c.rank]??c.rank)),node('span','suit',suits[c.suit]));b.setAttribute('aria-label',(ranks[c.rank]??c.rank)+' '+suits[c.suit]);if(pipLayouts[c.rank]){b.classList.add('pip-card');const field=node('span','pip-field');field.setAttribute('aria-hidden','true');for(const [x,y] of pipLayouts[c.rank]){const pip=node('span','pip');pip.dataset.symbol=suits[c.suit];pip.style.left=x+'%';pip.style.top=y+'%';if(y>50)pip.classList.add('inverted');field.append(pip);}b.append(field);}else if(c.rank>=11&&c.rank<=13){b.classList.add('court-card');const figure=node('span','court-figure');figure.dataset.figure=c.rank===11?'🂫':c.rank===12?'🂭':'🂮';figure.style.backgroundImage='url(/court-'+c.rank+'.svg)';figure.setAttribute('aria-hidden','true');b.append(figure);}}else {b.setAttribute('aria-label','Колода');}if(fn)b.onclick=fn;return b;}
 function cardWord(n){return n%100>=11&&n%100<=14?'карт':n%10===1?'карта':n%10>=2&&n%10<=4?'карты':'карт';}
@@ -61,11 +67,11 @@ function render(){
  if(g.mode==='two'){
  $('trump').classList.toggle('spade-outline',g.trump==='spades');$('trump').textContent=g.trump?'Козырь '+suits[g.trump]:'Без козыря';
  if(g.pendingDiscard){cards.append(node('div','discard-notice','Отбой'));if(turn&&g.pendingDefeat===null&&!g.paused)$('status').textContent='Отбой. Начните новый круг любой картой';}else g.table.forEach((c,i)=>cards.append(card(c,()=>{if(turn&&selected!==null){two('play',selected);selected=null;}else if(turn&&i===0)two('take');})));
- sortedHand(g.own).forEach(({c,i})=>{const b=card(c,()=>{if(!turn)return;if(selected===i){two('play',i);selected=null;}else{selected=i;render();}});b.dataset.handIndex=String(i);if(selected===i)b.classList.add('selected');if(turn)drag(b,()=>two('play',i),el=>!!el?.closest('#table'));hand.append(b);});
+ sortedHand(g.own).forEach(({c,i})=>{const b=card(c,()=>{if(!turn)return;if(selected===i){two('play',i);selected=null;}else{selected=i;render();}});b.dataset.handIndex=String(i);if(selected===i)b.classList.add('selected');if(turn)drag(b,()=>two('play',i),el=>!!el?.closest('#table'));appendHandCard(hand,c,b);});
  $('table').onclick=e=>{if(turn&&selected!==null&&!e.target.closest('button')){two('play',selected);selected=null;}};
  if(a>=0&&g.pendingDefeat===a)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
  }
- if(g.mode==='penalty'&&g.awaiting.includes(a)){(g.phase===2?sortedHand(g.own):g.own.map((c,i)=>({c,i}))).forEach(({c,i})=>hand.append(card(c,()=>move({kind:'penalty',index:i}))));button(actions,'Не давать карту',()=>move({kind:'penalty',index:null}));}
+ if(g.mode==='penalty'&&g.awaiting.includes(a)){(g.phase===2?sortedHand(g.own):g.own.map((c,i)=>({c,i}))).forEach(({c,i})=>appendHandCard(hand,c,card(c,()=>move({kind:'penalty',index:i})),g.phase===2));button(actions,'Не давать карту',()=>move({kind:'penalty',index:null}));}
  if(a>=0&&(g.mode==='one'||g.phaseOneClosing||g.sizes?.[a]>0)){const canChallenge=g.mode!=='penalty'&&!!g.last&&g.last.actor!==a&&!g.paused;const challenge=button(actions,'Дать по хуёвенькой',()=>move({kind:'challenge'}),!canChallenge);challenge.id='challenge';}
  if(!inTraining&&a>=0&&(g.mode==='one'||g.sizes?.[a]>0))button(actions,'💬',()=>{chatPanel.hidden=!chatPanel.hidden;});else chatPanel.hidden=true;
  if(inTraining){if(training.debug||g.paused)trainingControls(actions);else{const menu=node('details','game-menu');menu.append(node('summary','','⋯'));const panel=node('div','game-menu-panel');trainingControls(panel);menu.append(panel);actions.append(menu);}return;}
