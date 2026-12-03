@@ -64,7 +64,7 @@ function render(){
  if(g.mode==='one'){
  if(g.deckCount||g.held?.source==='deck'){const back=card(null,()=>{if(turn&&!g.held&&g.deckCount){selected=null;one('draw');}});back.disabled=!!g.held||!turn||!g.deckCount;back.classList.add('deck-back');if(!g.deckCount)back.classList.add('deck-exhausted');deck.append(back,node('div','',String(g.deckCount)));}
  if(g.held){const b=card(g.held.card);if(turn)drag(b,el=>one('place',Number(el.closest('[data-target]').dataset.target)),el=>{const t=el?.closest('[data-target]');if(!t)return false;const i=Number(t.dataset.target);return i===a?g.held.source==='deck':!!g.tops[i];});if(g.held.source==='own'){b.classList.add('selected');const origin=opponents.querySelector('[data-target="'+g.turn+'"]');origin?.querySelector('.card')?.remove();origin?.append(b);}else cards.append(b);}
- if(g.finalRecipient!==null&&a>=0&&g.sizes[a]>0)button(actions,g.sizes.every(n=>n===0)?'Подтвердить ничью':'Признать поражение',()=>move({kind:'confirm'}));
+ if(g.finalRecipient!==null&&a>=0&&g.sizes[a]>0)button(actions,g.pendingDraw||g.sizes.every(n=>n===0)?'Подтвердить ничью':'Признать поражение',()=>move({kind:'confirm'}));
  }
  if(g.mode==='two'){
  $('trump').classList.toggle('spade-outline',g.trump==='spades');$('trump').textContent=g.trump?'Козырь '+suits[g.trump]:'Без козыря';
