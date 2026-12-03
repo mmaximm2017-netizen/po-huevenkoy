@@ -27,7 +27,7 @@ function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.classNa
 function button(parent,label,fn,disabled=false){const b=node('button','',label);b.type='button';b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
 const suits={clubs:'♣',diamonds:'♦',hearts:'♥',spades:'♠'},ranks={11:'В',12:'Д',13:'К',14:'Т'};
 function sortedHand(cards){const order=['clubs','diamonds','spades','hearts'];return cards.map((c,i)=>({c,i})).sort((a,b)=>order.indexOf(a.c.suit)-order.indexOf(b.c.suit)||a.c.rank-b.c.rank);}
-function card(c,fn){const b=node('button','card'+(!c?' back':(['hearts','diamonds'].includes(c.suit)?' red':'')));b.type='button';if(c){b.append(node('span','rank',String(ranks[c.rank]??c.rank)),node('span','suit',suits[c.suit]));b.setAttribute('aria-label',(ranks[c.rank]??c.rank)+' '+suits[c.suit]);}else b.textContent='◆';if(fn)b.onclick=fn;return b;}
+function card(c,fn){const b=node('button','card'+(!c?' back':(['hearts','diamonds'].includes(c.suit)?' red':'')));b.type='button';if(c){b.dataset.corner=String(ranks[c.rank]??c.rank)+suits[c.suit];b.append(node('span','rank',String(ranks[c.rank]??c.rank)),node('span','suit',suits[c.suit]));b.setAttribute('aria-label',(ranks[c.rank]??c.rank)+' '+suits[c.suit]);}else b.textContent='◆';if(fn)b.onclick=fn;return b;}
 function cardWord(n){return n%100>=11&&n%100<=14?'карт':n%10===1?'карта':n%10>=2&&n%10<=4?'карты':'карт';}
 function name(s,i){return s.bot?'Бот '+(i+1):s.id===room.seats[room.actor]?.id?'Вы':(names[s.id]||'Игрок '+(i+1));}
 function render(){
@@ -94,14 +94,17 @@ async function animateAction(previous,next){
  if(last.kind==='place'&&!p.held)return;
  const a=source.getBoundingClientRect(),b=target.getBoundingClientRect();
  const ghost=card(last.card);
+ const sourceCard=source.matches('.card')?source:null;
+ const oldVisibility=sourceCard?.style.visibility;
+ if(sourceCard)sourceCard.style.visibility='hidden';
  animating=true;$('game').classList.add('animating');
  document.querySelectorAll('#opponents .seat').forEach(el=>el.classList.toggle('turn',Number(el.dataset.target)===last.actor));
  Object.assign(ghost.style,{position:'fixed',left:a.left+a.width/2+'px',top:a.top+a.height/2+'px',transform:'translate(-50%,-50%)',pointerEvents:'none',zIndex:999});
  document.body.append(ghost);
  try{
- await ghost.animate([{transform:'translate(-50%,-50%) '+(last.kind==='draw'?'rotateY(85deg)':'scale(.85)')},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px)) scale(1)'}],{duration:700,easing:'cubic-bezier(.2,.7,.2,1)',fill:'forwards'}).finished;
- if(g.pendingDiscard&&!p.pendingDiscard){await Promise.all([...center.querySelectorAll('.card'),ghost].map(el=>el.animate([{opacity:1},{opacity:0,scale:.6}],{duration:300,fill:'forwards'}).finished));}
- }finally{ghost.remove();animating=false;$('game').classList.remove('animating');}
+ await ghost.animate([{transform:'translate(-50%,-50%) '+(last.kind==='draw'?'rotateY(85deg)':'scale(1)')},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px)) scale(1)'}],{duration:620,easing:'cubic-bezier(.25,.55,.35,1)',fill:'forwards'}).finished;
+ if(g.pendingDiscard&&!p.pendingDiscard){await Promise.all([...center.querySelectorAll('.card'),ghost].map(el=>{const rect=el.getBoundingClientRect();return el.animate([{translate:'0px 0px',opacity:1},{translate:(b.left+b.width/2-rect.left-rect.width/2)+'px '+(b.top+b.height/2-rect.top-rect.height/2)+'px',opacity:0}],{duration:320,fill:'forwards'}).finished;}));}
+ }finally{if(sourceCard)sourceCard.style.visibility=oldVisibility;ghost.remove();animating=false;$('game').classList.remove('animating');}
 }
 
 function renderStats(parent){
