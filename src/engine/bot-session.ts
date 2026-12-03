@@ -1,7 +1,7 @@
 import {applyGame,type Game,type GameAction} from './game';
 import {createBot,updateBot,scheduleBot,type BotRuntime,type ScheduledDecision} from './bot-runtime';
 export type Speed='normal'|'double'|'instant'|'step';
-type Snapshot={game:Game;bots:BotRuntime[];lastActionAt:number;log:LogEntry[]};
+type Snapshot={accusationUntil?:number;publicGift?:{actor:number;offender:number;card:import('./cards').Card;revision:number};game:Game;bots:BotRuntime[];lastActionAt:number;log:LogEntry[]};
 type LogEntry={actor:number;action:GameAction;reason:string;revision:number};
 export type Session=Snapshot&{debug:boolean;speed:Speed;paused:boolean;history:Snapshot[];queue:ScheduledDecision[];plannedRevision?:number};
 export function createSession(game:Game,actors:number[],debug:boolean,now:number):Session{
@@ -10,14 +10,17 @@ export function createSession(game:Game,actors:number[],debug:boolean,now:number
 }
 export function plan(s:Session,now:number,random=Math.random):Session{
  if(s.paused||s.game.mode==='finished'||s.queue.length||s.plannedRevision===s.game.revision)return s;
- const queue=s.bots.flatMap(b=>{const d=scheduleBot(b,now,s.lastActionAt,s.speed,random);return d?[d]:[];}).sort((a,b)=>a.dueAt-b.dueAt||a.actor-b.actor);
+ const queue=s.bots.flatMap(b=>{const d=scheduleBot(b,now,s.lastActionAt,s.speed,random);return d?[{...d,dueAt:Math.max(d.dueAt,s.speed==='normal'?(s.accusationUntil??0):0)}]:[];}).sort((a,b)=>a.dueAt-b.dueAt||a.actor-b.actor);
  return {...s,queue,plannedRevision:s.game.revision};
 }
 export function dispatch(s:Session,actor:number,action:GameAction,revision:number,now:number,reason='Ход игрока'):Session{
  if(s.paused)throw Error('Paused');
+ if(s.speed==='normal'&&now<(s.accusationUntil??0))throw Error('Accusation presentation in progress');
  const game=applyGame(s.game,actor,action,revision);
- const snapshot:Snapshot={game:s.game,bots:s.bots,lastActionAt:s.lastActionAt,log:s.log};
- return {...s,game,bots:s.bots.map(b=>updateBot(b,game)),lastActionAt:now,queue:[],
+ const publicGift=action.kind==='penalty'&&action.index!==null&&s.game.mode==='penalty'?{actor,offender:s.game.state.penalty.offender,card:(s.game.state.phase===1?s.game.state.state.stacks:s.game.state.state.hands)[actor][action.index],revision:game.revision}:undefined;
+ const accusationUntil=action.kind==='challenge'&&s.speed==='normal'?now+3000:undefined;
+ const snapshot:Snapshot={accusationUntil:s.accusationUntil,publicGift:s.publicGift,game:s.game,bots:s.bots,lastActionAt:s.lastActionAt,log:s.log};
+ return {...s,accusationUntil,publicGift,game,bots:s.bots.map(b=>updateBot(b,game)),lastActionAt:now,queue:[],
  history:s.debug?[...s.history,structuredClone(snapshot)]:[],
  log:s.debug?[...s.log,{actor,action,reason,revision:game.revision}]:[]};
 }
