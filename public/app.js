@@ -4,6 +4,8 @@ tg?.ready();tg?.expand();
 let adminData=null,adminOpen=false;
 let training=null,sharedRoom=null,inTraining=false;
 let visualQueue=Promise.resolve(),animating=false;
+let botRating=false;
+const botNames=['Александр Пушкин','Лев Толстой','Антон Чехов'];
 let socket,room,selected=null,retry=1000,stats=null,names={},photos={},showStats=false,format=3,profileFormat='all';
 const send=c=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(c));};
 const move=action=>{if(!animating&&room?.game&&!room.game.paused)send({kind:inTraining?'trainingMove':'move',revision:room.game.revision,action});};
@@ -36,7 +38,7 @@ function appendHandCard(hand,c,b,grouped=true){
 const pipLayouts={6:[[25,23],[75,23],[25,50],[75,50],[25,77],[75,77]],7:[[25,23],[75,23],[50,36],[25,50],[75,50],[25,77],[75,77]],8:[[25,23],[75,23],[50,36],[25,50],[75,50],[50,64],[25,77],[75,77]],9:[[25,20],[75,20],[25,40],[75,40],[50,50],[25,60],[75,60],[25,80],[75,80]],10:[[25,20],[75,20],[50,30],[25,40],[75,40],[25,60],[75,60],[50,70],[25,80],[75,80]]};
 function card(c,fn){const b=node('button','card'+(!c?' back':(['hearts','diamonds'].includes(c.suit)?' red':'')));b.type='button';if(c){if(c.suit==='spades')b.classList.add('spade-outline');b.dataset.rank=String(ranks[c.rank]??c.rank);b.dataset.corner=b.dataset.rank+(c.suit==='spades'?'♤':suits[c.suit]);b.append(node('span','rank',String(ranks[c.rank]??c.rank)),node('span','suit',suits[c.suit]));b.setAttribute('aria-label',(ranks[c.rank]??c.rank)+' '+suits[c.suit]);if(pipLayouts[c.rank]){b.classList.add('pip-card');const field=node('span','pip-field');field.setAttribute('aria-hidden','true');for(const [x,y] of pipLayouts[c.rank]){const pip=node('span','pip');pip.dataset.symbol=suits[c.suit];pip.style.left=x+'%';pip.style.top=y+'%';if(y>50)pip.classList.add('inverted');field.append(pip);}b.append(field);}else if(c.rank>=11&&c.rank<=13){b.classList.add('court-card');const figure=node('span','court-figure');figure.dataset.figure=c.rank===11?'🂫':c.rank===12?'🂭':'🂮';figure.style.backgroundImage='url(/court-'+c.rank+'.svg)';figure.setAttribute('aria-hidden','true');b.append(figure);}}else {b.setAttribute('aria-label','Колода');}if(c){b.classList.remove('pip-card','court-card','spade-outline');b.classList.add('original-face');b.style.backgroundImage='none';const img=node('img','face-image');img.src='/deck/'+c.suit+'-'+c.rank+'.png';img.alt='';img.draggable=false;b.replaceChildren(img);}if(fn)b.onclick=fn;return b;}
 function cardWord(n){return n%100>=11&&n%100<=14?'карт':n%10===1?'карта':n%10>=2&&n%10<=4?'карты':'карт';}
-function name(s,i){return s.bot?(['Юрий Никулин','Георгий Вицин','Евгений Моргунов'][room.seats.slice(0,i).filter(x=>x.bot).length%3]+' · бот'):s.id===room.seats[room.actor]?.id?'Вы':(names[s.id]||'Игрок '+(i+1));}
+function name(s,i){return s.bot?(botNames[room.seats.slice(0,i).filter(x=>x.bot).length%3]+' · бот'):s.id===room.seats[room.actor]?.id?'Вы':(names[s.id]||'Игрок '+(i+1));}
 function render(){
  if(!room)return;
  const g=room.game,a=room.actor,admin=String(tg?.initDataUnsafe?.user?.id)===room.creator;
@@ -47,7 +49,7 @@ function render(){
  const members=node('div','lobby-members');room.seats.forEach((s,i)=>{const tile=node('div','lobby-member');tile.append(avatar(s,i),node('strong','',name(s,i)),node('span','member-state'+(s.online||s.bot?' ready':''),s.online||s.bot?'✓ В сети':'Не в сети'));members.append(tile);});for(let i=room.seats.length;i<3;i++){const tile=node(admin?'button':'div','lobby-member vacant');if(admin){tile.type='button';tile.onclick=()=>controls.querySelector('.roster-edit')?.click();}tile.append(node('span','avatar','+'),node('span','','Свободно'));members.append(tile);}roster.append(members);
  button(controls,'Рейтинг',()=>{showStats=!showStats;render();}).classList.add('lobby-rating');if(showStats&&stats){renderStats(roster);}if(inTraining){trainingControls(controls);return;}
  if(admin&&adminData){button(controls,'Управление',()=>{adminOpen=!adminOpen;render();}).classList.add('lobby-admin');if(adminOpen)renderAdmin(roster);}
- button(controls,'Тренировка',()=>openTraining(controls)).classList.add('lobby-training');if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});}).classList.add('roster-edit');const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}controls.append(timer);button(controls,'Начать партию',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}),![3,4].includes(room.seats.length)||room.seats.every(s=>s.bot)||room.seats.some(s=>!s.bot&&!s.online)).classList.add('lobby-start');}
+ button(controls,'Тренировка',()=>openTraining(controls,false)).classList.add('lobby-training');button(controls,'С ботами на очки',()=>openTraining(controls,true));if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});}).classList.add('roster-edit');const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}controls.append(timer);button(controls,'Начать партию',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}),![3,4].includes(room.seats.length)||room.seats.every(s=>s.bot)||room.seats.some(s=>!s.bot&&!s.online)).classList.add('lobby-start');}
  return;
  }
  const opponents=$('opponents'),cards=$('cards'),hand=$('hand'),deck=$('deck'),actions=$('actions');
@@ -149,16 +151,18 @@ async function animateAction(previous,next){
 
 function renderStats(parent){
  const panel=node('section','stats');
+ const modes=node('div','tabs');button(modes,'С людьми',()=>{botRating=false;render();});button(modes,'С ботами',()=>{botRating=true;render();});panel.append(modes);
+ const ratingData=botRating?stats.botRatings:stats.ratings;const playerName=id=>/^bot-[123]$/.test(id)?botNames[Number(id.slice(4))-1]:names[id]||'Игрок '+id;
  const tabs=node('div','tabs');
  for(const n of [3,4])button(tabs,n+' игрока',()=>{format=n;render();});
  panel.append(tabs);
  const table=node('table','rating');
  const head=node('tr');for(const label of ['Место','Игрок','Партий','Очки'])head.append(node('th','',label));table.append(head);
- for(const row of stats.ratings[format]){const tr=node('tr');for(const value of [row.place,names[row.id]||'Игрок '+row.id,row.games,row.points])tr.append(node('td','',String(value)));table.append(tr);}
+ for(const row of (ratingData?.[format]??[])){const tr=node('tr');for(const value of [row.place,playerName(row.id),row.games,row.points])tr.append(node('td','',String(value)));table.append(tr);}
  panel.append(table,node('h3','','Личная статистика'));
- const profileTabs=node('div','tabs');for(const n of ['all',3,4])button(profileTabs,n==='all'?'Все партии':n+' игрока',()=>{profileFormat=n;render();});panel.append(profileTabs);const p=profileFormat==='all'?stats.profile:stats.profiles?.[profileFormat]??stats.profile;
+ const profileTabs=node('div','tabs');for(const n of ['all',3,4])button(profileTabs,n==='all'?'Все партии':n+' игрока',()=>{profileFormat=n;render();});panel.append(profileTabs);const p=botRating?(profileFormat==='all'?stats.botProfile:stats.botProfiles?.[profileFormat]):(profileFormat==='all'?stats.profile:stats.profiles?.[profileFormat]??stats.profile);if(!p){parent.append(panel);return;}
  for(const [label,value] of [['Партий',p.games],['Побед',p.wins],['Поражений',p.losses],['Победы, %',p.winPercent.toFixed(1)],['Очки',p.points],['Среднее',p.averagePoints.toFixed(2)],['Макс. штраф',p.maxPenalty],['Лучшая серия побед',p.maxWinStreak],['Макс. серия поражений',p.maxLossStreak],['Текущая серия побед',p.winStreak],['Текущая серия поражений',p.lossStreak]]){const row=node('div','stat-row');row.append(node('span','',label),node('strong','',String(value)));panel.append(row);}
- const history=node('div','history');history.append(node('h3','','История партий'));for(const g of p.history??[]){history.append(node('div','history-row',new Date(g.date).toLocaleDateString('ru-RU')+' · '+g.players.map(id=>names[id]||id).join(', ')+' · проиграл: '+(names[g.loser]||g.loser)+' · '+g.remaining+' карт · '+g.points+' очков'));}panel.append(history);parent.append(panel);
+ const history=node('div','history');history.append(node('h3','','История партий'));for(const g of p.history??[]){history.append(node('div','history-row',new Date(g.date).toLocaleDateString('ru-RU')+' · '+g.players.map(playerName).join(', ')+' · проиграл: '+playerName(g.loser)+' · '+g.remaining+' карт · '+g.points+' очков'));}panel.append(history);parent.append(panel);
 }
 const clock=node('span','clock');$('status').after(clock);
 setInterval(()=>{const d=room?.deadline;clock.textContent=d&&!room?.game?.paused?Math.max(0,Math.ceil((d-Date.now())/1000))+' сек':'';},250);
@@ -213,13 +217,13 @@ chatForm.onsubmit=e=>{e.preventDefault();const text=chatInput.value.trim();if(te
 const reactions=node('div','reactions');for(const text of ['👍','😂','😡','👏','🤔'])button(reactions,text,()=>{send({kind:'reaction',text});chatPanel.hidden=true;});
 chatPanel.append(chatForm,reactions);$('actions').after(chatPanel);
 
-function openTraining(parent){
- if(parent.querySelector('.training-picker'))return;
+function openTraining(parent,rated=false){
+ parent.querySelector('.training-picker')?.remove();
  const panel=node('div','training-picker');
  if(training&&training.room.game.mode!=='finished')button(panel,'Продолжить сохранённую',()=>{inTraining=true;room=training.room;send({kind:'trainingResume'});render();});
  const count=node('select');for(const n of [3,4]){const o=node('option','',n===3?'2 бота':'3 бота');o.value=String(n);count.append(o);}
- const debug=node('input');debug.type='checkbox';const label=node('label','','Отладочный режим ');label.append(debug);panel.append(count,label);
- button(panel,'Новая партия',()=>{const replace=!!training&&training.room.game.mode!=='finished';if(replace&&!confirm('Удалить сохранённую партию?'))return;inTraining=true;send({kind:'trainingStart',count:Number(count.value),debug:debug.checked,replace});});
+ const debug=node('input');debug.type='checkbox';const label=node('label','','Отладочный режим ');label.append(debug);panel.append(count);if(!rated)panel.append(label);
+ button(panel,'Новая партия',()=>{const replace=!!training&&training.room.game.mode!=='finished';if(replace&&!confirm('Удалить сохранённую партию?'))return;inTraining=true;send({kind:'trainingStart',count:Number(count.value),debug:!rated&&debug.checked,rated,replace});});
  parent.append(panel);
 }
 function trainingControls(parent){
