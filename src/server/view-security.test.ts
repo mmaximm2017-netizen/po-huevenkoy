@@ -24,3 +24,5 @@ describe('private card projections',()=>{
  }
  });
 });
+
+it('restricts penalty card selection to eligible player',()=>{const card={rank:6 as const,suit:'clubs' as const};const game:Game={count:3,revision:2,mode:'penalty',state:{phase:1,state:{stacks:[[card],[card],[card]],deck:[],turn:0,held:null,last:null,finalCard:null,finalRecipient:null},penalty:{offender:0,awaiting:[1],correct:true}}};const r={...createRoom('1',['2','3','4']),seats:['1','2','3'].map(id=>({id,bot:false})),session:createSession(game,[],false,0)};for(const id of ['1','2','3','4'])expect(roomView(r,id).game).toMatchObject({own:id==='2'?[card]:[]});});
