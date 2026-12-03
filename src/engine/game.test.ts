@@ -46,11 +46,12 @@ describe('integrated game',()=>{
  const s=g.state;
  if(s.pendingDefeat!==null){g=act(g,s.pendingDefeat,{kind:'confirm'});continue;}
  const top=s.pendingDiscard?undefined:s.table.at(-1);
- const index=s.hands[s.turn].findIndex(c=>!top||(c.suit===top.suit?c.rank>top.rank:c.suit!=='spades'&&top.suit!=='spades'&&c.suit===s.trump));
+ const legal=s.hands[s.turn].flatMap((c,i)=>!top||(c.suit===top.suit?c.rank>top.rank:c.suit!=='spades'&&top.suit!=='spades'&&c.suit===s.trump)?[i]:[]);
+ const index=legal.length?legal[Math.floor(random()*legal.length)]:-1;
  g=act(g,s.turn,{kind:'two',action:index<0?{kind:'take'}:{kind:'play',index}});
  }else throw Error('Unexpected penalty');
  }
- expect(g.mode).toBe('finished');
+ expect(g.mode, `count=${count}, seed=${seed}, revision=${g.revision}`).toBe('finished');
  if(g.mode==='finished')expect(g.points[g.loser]).toBe(g.remaining*(count-1));
  }
  });
