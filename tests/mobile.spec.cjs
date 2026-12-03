@@ -102,5 +102,7 @@ for(const viewport of [{width:360,height:640},{width:393,height:740}]){
  await expect(page.locator('#opponents .seat-identity')).toHaveCount(4);
  const layout=await page.evaluate(()=>{const rect=e=>e.getBoundingClientRect();const cards=[...document.querySelectorAll('#opponents .card,#table .card')].map(rect);const game=rect(document.querySelector('#game'));const status=rect(document.querySelector('#status'));return {horizontal:document.documentElement.scrollWidth<=innerWidth,vertical:document.documentElement.scrollHeight<=innerHeight+2,statusTop:status.top-game.top<24,overlaps:cards.some((a,i)=>cards.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1))};});
  expect(layout).toEqual({horizontal:true,vertical:true,statusTop:true,overlaps:false});
+ const widths=await page.locator('#opponents .seat > .card').evaluateAll(cards=>cards.map(c=>c.getBoundingClientRect().width));
+ expect(widths).toHaveLength(4);for(const width of widths)expect(width).toBeGreaterThanOrEqual(viewport.width*0.17);
  });
 }
