@@ -12,7 +12,7 @@ function connect(){
  socket.onopen=()=>send({kind:'auth',initData:tg.initData});
  socket.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
  if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
- if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;room=m.room;if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);}
+ if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;room=m.room;if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;render();animateAction(previous,room);feedback(previous,room);}
  };
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
@@ -106,3 +106,26 @@ function avatar(s,i){
  if(!photos[s.id]||s.bot)return fallback;
  const img=node('img','avatar');img.alt='';img.referrerPolicy='no-referrer';img.onerror=()=>img.replaceWith(fallback);img.src=photos[s.id];return img;
 }
+
+const preferences={sound:false,haptic:false,turnAlert:true};
+try{const saved=JSON.parse(localStorage.getItem('game-preferences')||'{}');for(const k of Object.keys(preferences))if(typeof saved[k]==='boolean')preferences[k]=saved[k];}catch{}
+let audio;
+function unlockAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){audio??=new AC();if(audio.state==='suspended')void audio.resume().catch(()=>{});}}catch{}}
+document.addEventListener('pointerdown',()=>{if(preferences.sound||preferences.turnAlert)unlockAudio();});
+function tone(freq,duration){if(!audio||audio.state!=='running')return;try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration);}catch{}}
+function feedback(before,after){
+ const p=before?.game,g=after?.game;if(!p||!g||p.revision===g.revision)return;
+ const myTurn=after.actor>=0&&g.turn===after.actor&&p.turn!==after.actor&&!g.paused;
+ if(preferences.sound)tone(g.mode==='penalty'?180:440,.09);
+ if(preferences.haptic){try{tg?.HapticFeedback?.impactOccurred(g.mode==='penalty'?'medium':'light');}catch{}}
+ if(myTurn&&preferences.turnAlert){tone(660,.18);try{if(preferences.haptic)tg?.HapticFeedback?.notificationOccurred('success');}catch{}}
+}
+const settingsButton=button(document.querySelector('header'),'⚙',()=>{settings.hidden=!settings.hidden;});
+settingsButton.setAttribute('aria-label','Настройки');
+const settings=node('section','preferences');settings.hidden=true;
+for(const [key,label] of [['sound','Звуки карт'],['haptic','Вибрация'],['turnAlert','Сигнал вашего хода']]){
+ const row=node('label','stat-row'),input=node('input');input.type='checkbox';input.checked=preferences[key];
+ input.onchange=()=>{preferences[key]=input.checked;try{localStorage.setItem('game-preferences',JSON.stringify(preferences));}catch{}if(input.checked)unlockAudio();};
+ row.append(node('span','',label),input);settings.append(row);
+}
+document.querySelector('header').after(settings);
