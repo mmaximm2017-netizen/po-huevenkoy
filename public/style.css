@@ -26,3 +26,27 @@
 #game.animating{pointer-events:none}
 .discard-notice{color:var(--gold);font-size:14px}
 @media(orientation:landscape) and (max-height:500px){#game:not([hidden]){grid-template-rows:minmax(175px,1fr) auto auto auto;gap:4px}#opponents .avatar{width:24px;height:24px}#opponents .seat{font-size:10px}}
+
+/* Felt table redesign: quiet chrome, readable cards and compact player stations. */
+:root{background:#0b211a;--gold:#d5bb82;--card-w:clamp(44px,13vw,78px)}
+#app{padding-inline:8px}
+#game:not([hidden]){border-radius:20px;border:1px solid #6c80604d;background:radial-gradient(ellipse at 50% 40%,#286348 0%,#174b35 60%,#103728 100%);box-shadow:inset 0 0 55px #071c1366; padding:10px 6px}
+#opponents .seat{background:transparent;border-radius:10px;padding:4px 7px;gap:2px}
+#opponents .seat.turn{background:#d5bb8210;box-shadow:none;border-color:#d5bb82}
+#opponents .seat .avatar{width:28px;height:28px;border-color:#b9cbb44d}
+#opponents .seat .name{font-weight:600;color:#f5f0e2}
+#opponents .seat>div:last-of-type{font-size:10px;color:#c1d0c3}
+.card{position:relative;background:linear-gradient(145deg,#fffefa,#f1ede2);border:1px solid #d5cfc2;border-radius:6px;box-shadow:0 2px 3px #0005,0 5px 9px #0003;padding:4px;overflow:hidden;font-family:Georgia,serif;line-height:1}
+.card .rank{font-size:.85em;align-self:flex-start}
+.card .suit{position:absolute;inset:0;display:grid;place-items:center;font-size:1.75em}
+.card:not(.back)::after{content:attr(data-corner);position:absolute;right:4px;bottom:4px;font-size:.72em;transform:rotate(180deg)}
+.card.back{background:repeating-linear-gradient(45deg,#244d42 0 3px,#315f50 3px 6px);border:4px solid #eee8d8}
+#hand{gap:3px;align-content:center;padding:8px 0}
+#hand .card{flex-shrink:0}
+#actions{gap:5px}
+#actions button{font-size:12px;padding:8px 10px;border-radius:8px;background:#102e24b0;border-color:#b8c8b32b}
+#actions #challenge{background:#70443a;border-color:#bd8872;color:#fff4e6;font-weight:600}
+#actions #challenge:disabled{opacity:.42}
+#status{font-size:12px;letter-spacing:.015em}
+#trump{font-size:12px;color:#ead6a4}
+@media(orientation:landscape) and (max-height:500px){:root{--card-w:42px}#game:not([hidden]){padding:4px;gap:3px}#hand{padding:2px 0}#actions button{padding:4px 8px}}
