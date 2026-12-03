@@ -1,0 +1,27 @@
+import type {Service} from './service';
+import type {TrainingSave} from '../engine/training';
+export type Database={version:1;service:Service;training:Record<string,TrainingSave>};
+export interface Storage{
+ read():Promise<Database|null>;
+ write(value:Database):Promise<void>;
+}
+export class Repository{
+ private tail:Promise<unknown>=Promise.resolve();
+ constructor(private readonly storage:Storage,private readonly initial:()=>Database){}
+ transact<T>(operation:(db:Database)=>{db:Database;result:T}|Promise<{db:Database;result:T}>):Promise<T>{
+ const task=this.tail.then(async()=>{
+ const current=await this.storage.read()??this.initial();
+ const {db,result}=await operation(structuredClone(current));
+ await this.storage.write(structuredClone(db));
+ return result;
+ });
+ this.tail=task.catch(()=>undefined);
+ return task;
+ }
+ read():Promise<Database>{return this.tail.then(async()=>structuredClone(await this.storage.read()??this.initial()));}
+}
+export class MemoryStorage implements Storage{
+ private value:Database|null=null;
+ async read(){return structuredClone(this.value);}
+ async write(value:Database){this.value=structuredClone(value);}
+}
