@@ -58,7 +58,7 @@ export class RealtimeHub{
  if(raw?.kind==='chat'||raw?.kind==='reaction'){
  const {service}=await this.repo.read();
  const view=roomView(service.room,c.id),g=view.game;
- if(view.actor<0||!g||g.mode==='finished'||(g.mode==='two'&&g.sizes[view.actor]===0)||(g.mode==='penalty'&&g.phase===2&&g.sizes[view.actor]===0))throw Error('Chat unavailable');
+ if(view.actor<0||!g||g.mode==='finished'||(g.mode==='two'&&!(g.active?.includes(view.actor)??g.sizes[view.actor]>0))||(g.mode==='penalty'&&g.phase===2&&g.sizes[view.actor]===0))throw Error('Chat unavailable');
  const value=typeof raw.text==='string'?raw.text.trim():'';
  if(!value||value.length>120||(raw.kind==='reaction'&&!['👍','😂','😡','👏','🤔'].includes(value)))throw Error('Invalid message');
  for(const recipient of this.clients.values())if(service.room.allowlist.includes(recipient.id))try{recipient.peer.send(JSON.stringify({type:'chat',actor:view.actor,text:value}));}catch{}
