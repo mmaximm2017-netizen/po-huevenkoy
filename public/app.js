@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 tg?.ready();tg?.expand();
-let socket,room,selected=null,retry=1000,stats=null;
+let socket,room,selected=null,retry=1000,stats=null,names={},showStats=false,format=3;
 const send=c=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(c));};
 const move=action=>{if(room?.game&&!room.game.paused)send({kind:'move',revision:room.game.revision,action});};
 const one=(kind,target)=>move({kind:'one',action:{kind,...(target===undefined?{}:{target})}});
@@ -12,7 +12,7 @@ function connect(){
  socket.onopen=()=>send({kind:'auth',initData:tg.initData});
  socket.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
  if(m.type==='error'){$('notice').textContent='Действие отклонено';return;}
- if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;room=m.room;if(m.ratings)stats=m;render();animateAction(previous,room);}
+ if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';if(room?.game?.revision!==m.room.game?.revision)selected=null;const previous=room;room=m.room;if(m.names)names={...names,...m.names};if(m.ratings)stats=m;render();animateAction(previous,room);}
  };
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
@@ -20,7 +20,7 @@ function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.classNa
 function button(parent,label,fn,disabled=false){const b=node('button','',label);b.type='button';b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
 const suits={clubs:'♣',diamonds:'♦',hearts:'♥',spades:'♠'},ranks={11:'В',12:'Д',13:'К',14:'Т'};
 function card(c,fn){const b=node('button','card'+(!c?' back':(['hearts','diamonds'].includes(c.suit)?' red':'')));b.type='button';if(c){b.append(node('span','rank',String(ranks[c.rank]??c.rank)),node('span','suit',suits[c.suit]));b.setAttribute('aria-label',(ranks[c.rank]??c.rank)+' '+suits[c.suit]);}else b.textContent='◆';if(fn)b.onclick=fn;return b;}
-function name(s,i){return s.bot?'Бот '+(i+1):s.id===room.seats[room.actor]?.id?'Вы':'Игрок '+(i+1);}
+function name(s,i){return s.bot?'Бот '+(i+1):s.id===room.seats[room.actor]?.id?'Вы':(names[s.id]||'Игрок '+(i+1));}
 function render(){
  const g=room.game,a=room.actor,admin=String(tg.initDataUnsafe?.user?.id)===room.creator;
  $('lobby').hidden=!!g&&g.mode!=='finished';$('game').hidden=!$('lobby').hidden;
@@ -28,7 +28,7 @@ function render(){
  const roster=$('roster'),controls=$('lobby-controls');roster.replaceChildren();controls.replaceChildren();
  if(g?.mode==='finished')roster.append(node('h2','',name(room.seats[g.loser],g.loser)+' проиграл: '+g.points[g.loser]+' очков'));
  room.seats.forEach((s,i)=>roster.append(node('div','seat',name(s,i)+' · '+(s.online?'в сети':'не в сети'))));
- if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});});const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}controls.append(timer);button(controls,'Начать',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}));}
+ button(controls,'Рейтинг',()=>{showStats=!showStats;render();});if(showStats&&stats){renderStats(roster);}if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});});const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}controls.append(timer);button(controls,'Начать',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}));}
  return;
  }
  const opponents=$('opponents'),cards=$('cards'),hand=$('hand'),deck=$('deck'),actions=$('actions');
@@ -84,3 +84,19 @@ function animateAction(previous,next){
  const animation=ghost.animate([{transform:'translate(-50%,-50%) scale(.85)',opacity:.95},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px)) scale(1)',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.7,.2,1)'});
  animation.onfinish=()=>ghost.remove();animation.oncancel=()=>ghost.remove();
 }
+
+function renderStats(parent){
+ const panel=node('section','stats');
+ const tabs=node('div','tabs');
+ for(const n of [3,4])button(tabs,n+' игрока',()=>{format=n;render();});
+ panel.append(tabs);
+ const table=node('table','rating');
+ const head=node('tr');for(const label of ['Место','Игрок','Партий','Очки'])head.append(node('th','',label));table.append(head);
+ for(const row of stats.ratings[format]){const tr=node('tr');for(const value of [row.place,names[row.id]||'Игрок '+row.id,row.games,row.points])tr.append(node('td','',String(value)));table.append(tr);}
+ panel.append(table,node('h3','','Личная статистика'));
+ const p=stats.profile;
+ for(const [label,value] of [['Партий',p.games],['Побед',p.wins],['Поражений',p.losses],['Победы, %',p.winPercent.toFixed(1)],['Очки',p.points],['Среднее',p.averagePoints.toFixed(2)],['Макс. штраф',p.maxPenalty],['Лучшая серия побед',p.maxWinStreak]]){const row=node('div','stat-row');row.append(node('span','',label),node('strong','',String(value)));panel.append(row);}
+ parent.append(panel);
+}
+const clock=node('span','clock');$('status').after(clock);
+setInterval(()=>{const d=room?.deadline;clock.textContent=d&&!room?.game?.paused?Math.max(0,Math.ceil((d-Date.now())/1000))+' сек':'';},250);
