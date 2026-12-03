@@ -12,6 +12,7 @@ export interface Peer{send(message:string):void;close(code:number,reason:string)
 type Client={name:string;id:string;peer:Peer;window:number;requests:number;expires:number};
 export class RealtimeHub{
  private clients=new Map<Peer,Client>();
+ private invitations=new Map<string,number>();
  private tail:Promise<unknown>=Promise.resolve();
  constructor(private repo:Repository,private token:string){}
  private serial<T>(fn:()=>Promise<T>):Promise<T>{const task=this.tail.then(fn);this.tail=task.catch(()=>undefined);return task;}
@@ -39,6 +40,9 @@ export class RealtimeHub{
  if(raw?.kind==='invite'){
  const db=await this.repo.read(),target=raw.target;
  if(c.id!==db.service.room.creator||typeof target!=='string'||target===c.id||!db.service.room.allowlist.includes(target))throw Error('Forbidden');
+ const lastInvite=this.invitations.get(target);
+ if(lastInvite!==undefined&&now-lastInvite<60000)throw Error('Invitation cooldown');
+ this.invitations.set(target,now);
  for(const recipient of this.clients.values())if(recipient.id===target)try{recipient.peer.send(JSON.stringify({type:'invitation'}));}catch{}
  await this.notify([{id:target,kind:'invite',text:'Вас приглашают в игровую комнату.'}]);return;
  }
@@ -79,6 +83,8 @@ export class RealtimeHub{
  const training={...db.training};
  for(const id of new Set([...this.clients.values()].map(c=>c.id))){
  const save=training[id];if(!save||!db.service.room.allowlist.includes(id)||save.session.paused||save.session.game.mode==='finished')continue;
+ const shared=db.service.room;
+ if(shared.session&&shared.session.game.mode!=='finished'&&shared.seats.some(s=>!s.bot&&s.id===id)){training[id]={...save,session:pause(save.session,true),savedAt:now};continue;}
  const shared=db.service.room;
  const occupied=shared.session&&shared.session.game.mode!=='finished'&&shared.seats.some(s=>!s.bot&&s.id===id);
  const session=occupied?pause(save.session,true):tick(plan(save.session,now),now);if(session!==save.session)training[id]={...save,session,savedAt:now};
