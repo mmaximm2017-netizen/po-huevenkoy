@@ -22,6 +22,7 @@ export function applyPhaseOne(state: PhaseOne, actor: number, action: Action): P
   const s: PhaseOne = structuredClone(state);
   if (action.kind === 'takeOwn' || action.kind === 'draw') {
     if (s.held) throw Error('Card already held');
+    if (action.kind === 'takeOwn' && !s.stacks.some((h,i)=>i!==actor&&h.length)) throw Error('No destination available');
     const targets = ownTargets(s);
     const card = action.kind === 'takeOwn' ? s.stacks[actor].pop() : s.deck.pop();
     if (!card) throw Error('No card available');
