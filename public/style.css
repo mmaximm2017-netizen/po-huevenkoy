@@ -289,3 +289,12 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 @media(orientation:portrait){#game[data-phase="one"][data-count="4"]:not([hidden]) #opponents .seat>.card,#game[data-phase="one"][data-count="4"]:not([hidden]) #table .card{width:17.2vw;min-width:17.2vw;height:24.08vw;max-width:none;flex-shrink:0}}
 
 .stats .tabs button[aria-pressed="true"]{background:#d5b66b;color:#142e23;border-color:#f0d99a;font-weight:700}.stats .rating-empty{font-size:.85rem;opacity:.8;text-align:center;padding:8px 0}.stats .rating td:last-child{font-weight:700;font-variant-numeric:tabular-nums}
+
+/* High contrast turn marker, without changing seat geometry. */
+#game #opponents .seat.turn:has(.turn-label) .avatar{border-color:#d5ff86;box-shadow:0 0 0 3px #a8ed55,0 0 18px 5px #8bf13d80}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity{background:#c9f77e;color:#132b16;border-radius:6px;outline:2px solid #c9f77e;box-shadow:0 0 12px #a8ed5560}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity .name{color:#132b16;font-weight:800}
+#game #opponents .seat.turn:has(.turn-label) .seat-count{color:#132b16;font-weight:700}
+#game #opponents .seat.turn:has(.turn-label) .seat-count:before{border-color:#24431b;box-shadow:none}
+#game #status{font-weight:800;font-size:13px;color:#d5ff86}
+#game:has(.seat[data-position="0"].turn) #status{color:#d5ff86}
