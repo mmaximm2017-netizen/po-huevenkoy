@@ -47,7 +47,10 @@ export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction)
   const card=s.table.shift()!;
   hand.push(card);s.last={actor,kind:'take',card,violation};
   s.turn=nextActive(s,actor);
-  if(!s.table.length)s.threshold=activeCount(s);
+  if(!s.table.length){
+   // Empty-handed participants remain active, but cannot open an empty table.
+   for(let k=1;k<=s.hands.length;k++){const i=(actor+k)%s.hands.length;if(s.active.includes(i)&&s.hands[i].length){s.turn=i;break;}}
+  }
  }else throw Error('Unknown action');
  
  return s;
