@@ -1,4 +1,5 @@
 const $=id=>document.getElementById(id);
+const offline=!!window.OfflineTransport;
 const tg=window.Telegram?.WebApp;
 tg?.ready();tg?.expand();
 let adminData=null,adminOpen=false;
@@ -14,15 +15,15 @@ const transferOwn=target=>{if(animating||room?.game?.held||room?.game?.turn!==ro
 const one=(kind,target)=>move({kind:'one',action:{kind,...(target===undefined?{}:{target})}});
 const two=(kind,index)=>move({kind:'two',action:{kind,...(index===undefined?{}:{index})}});
 function connect(){
- if(!tg?.initData){$('connection').textContent='Откройте игру в Telegram';return;}
- socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
+ if(!offline&&!tg?.initData){$('connection').textContent='Откройте игру в Telegram';return;}
+ socket=offline?new window.OfflineTransport():new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');
  socket.onopen=()=>send({kind:'auth',initData:tg.initData});
  socket.onmessage=e=>{visualQueue=visualQueue.then(async()=>{let m;try{m=JSON.parse(e.data);}catch{return;}
  if(m.type==='invitation'){showInvitation();return;}
  if(m.type==='training'){training=m.training;if(!training){inTraining=false;room=sharedRoom;render();}return;}
  if(m.type==='chat'){if(inTraining)return;showMessage(m.actor,m.text);return;}
  if(m.type==='error'){pendingOwnTarget=null;$('notice').textContent='Действие отклонено';return;}
- if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(previous?.game?.revision!==room?.game?.revision||previous?.game?.mode!==room?.game?.mode)selected=null;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.notificationPreferences)for(const [k,v] of Object.entries(m.notificationPreferences)){if(notificationInputs[k])notificationInputs[k].checked=v;}
+ if(m.room){retry=1000;$('connection').textContent=offline?'Офлайн':'В сети';$('notice').textContent='';const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(previous?.game?.revision!==room?.game?.revision||previous?.game?.mode!==room?.game?.mode)selected=null;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.notificationPreferences)for(const [k,v] of Object.entries(m.notificationPreferences)){if(notificationInputs[k])notificationInputs[k].checked=v;}
  if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;await animateAction(previous,room);render();await showAccusation(previous,room);feedback(previous,room);if(pendingOwnTarget!==null){const target=pendingOwnTarget;pendingOwnTarget=null;if(room.game?.mode==='one'&&room.game.turn===room.actor&&room.game.held?.source==='own'&&room.game.tops[target])one('place',target);}}
  }).catch(()=>{animating=false;render();});};
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
@@ -47,7 +48,7 @@ function render(){
  const roster=$('roster'),controls=$('lobby-controls');roster.replaceChildren();controls.replaceChildren();
  if(g?.mode==='finished')roster.append(node('h2','',g.loser<0?'Ничья · 0 очков':name(room.seats[g.loser],g.loser)+' проиграл: '+g.points[g.loser]+' очков'));
  const members=node('div','lobby-members');room.seats.forEach((s,i)=>{const tile=node('div','lobby-member');tile.append(avatar(s,i),node('strong','',name(s,i)),node('span','member-state'+(s.online||s.bot?' ready':''),s.online||s.bot?'✓ В сети':'Не в сети'));members.append(tile);});for(let i=room.seats.length;i<3;i++){const tile=node(admin?'button':'div','lobby-member vacant');if(admin){tile.type='button';tile.onclick=()=>controls.querySelector('.roster-edit')?.click();}tile.append(node('span','avatar','+'),node('span','','Свободно'));members.append(tile);}roster.append(members);
- button(controls,'Рейтинг',()=>{showStats=!showStats;if(showStats&&stats){const human=stats.profile?.history?.[0],bot=stats.botProfile?.history?.[0];botRating=!!bot&&(!human||bot.date>=human.date);const latest=botRating?bot:human;format=latest?.format??(room.seats.length===4?4:3);}render();}).classList.add('lobby-rating');if(showStats&&stats){renderStats(roster);}if(inTraining){trainingControls(controls);return;}
+ button(controls,'Рейтинг',()=>{showStats=!showStats;if(showStats&&stats){const human=stats.profile?.history?.[0],bot=stats.botProfile?.history?.[0];botRating=offline||!!bot&&(!human||bot.date>=human.date);const latest=botRating?bot:human;format=latest?.format??(room.seats.length===4?4:3);}render();}).classList.add('lobby-rating');if(showStats&&stats){renderStats(roster);}if(inTraining){trainingControls(controls);return;}
  if(admin&&adminData){button(controls,'Управление',()=>{adminOpen=!adminOpen;render();}).classList.add('lobby-admin');if(adminOpen)renderAdmin(roster);}
  button(controls,'Тренировка',()=>openTraining(controls,false)).classList.add('lobby-training');button(controls,'С ботами на очки',()=>openTraining(controls,true));if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});}).classList.add('roster-edit');const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}controls.append(timer);button(controls,'Начать партию',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}),![3,4].includes(room.seats.length)||room.seats.every(s=>s.bot)||room.seats.some(s=>!s.bot&&!s.online)).classList.add('lobby-start');}
  return;
@@ -151,7 +152,8 @@ async function animateAction(previous,next){
 
 function renderStats(parent){
  const panel=node('section','stats');panel.append(node('h3','','Турнирная таблица'));
- const modes=node('div','tabs');button(modes,'С людьми',()=>{botRating=false;render();}).setAttribute('aria-pressed',String(!botRating));button(modes,'С ботами',()=>{botRating=true;render();}).setAttribute('aria-pressed',String(botRating));panel.append(modes);
+ const modes=node('div','tabs');button(modes,'С людьми',()=>{botRating=false;render();}).setAttribute('aria-pressed',String(!botRating));button(modes,'С ботами',()=>{botRating=true;render();}).setAttribute('aria-pressed',String(botRating));if(!offline)panel.append(modes);
+ if(offline)botRating=true;
  const ratingData=botRating?stats.botRatings:stats.ratings;const playerName=id=>/^bot-[123]$/.test(id)?botNames[Number(id.slice(4))-1]:names[id]||'Игрок '+id;
  const tabs=node('div','tabs');
  for(const n of [3,4])button(tabs,n+' игрока',()=>{format=n;render();}).setAttribute('aria-pressed',String(format===n));
