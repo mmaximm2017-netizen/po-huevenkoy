@@ -2,7 +2,7 @@ import { followsRank, beats, trumpFromLast, type Card, type Trump } from './card
 import type { PhaseOne } from './phase-one';
 export type PhaseTwo = {
  hands: Card[][]; table: Card[]; discarded: Card[]; turn: number; trump: Trump;
- active?: number[]; pendingDraw?:boolean; threshold: number; pendingDiscard: boolean; pendingDefeat: number | null;
+ tableOwners?: number[]; active?: number[]; pendingDraw?:boolean; threshold: number; pendingDiscard: boolean; pendingDefeat: number | null;
  last: { actor: number; kind: 'play' | 'take'; card: Card; violation: boolean } | null;
 };
 export type PhaseTwoAction = {kind:'play'; index:number} | {kind:'take'};
@@ -39,22 +39,30 @@ export function applyPhaseTwo(state:PhaseTwo,actor:number,action:PhaseTwoAction)
  if(actor!==state.turn || !activePlayers(state).includes(actor) || state.pendingDefeat!==null) throw Error('Action unavailable');
  const s:PhaseTwo=structuredClone(state);
  s.active=[...activePlayers(state)];
- if(s.pendingDiscard){s.discarded.push(...s.table);s.table=[];s.pendingDiscard=false;s.active=s.active.filter(i=>s.hands[i].length);s.threshold=activeCount(s);}
+ if(s.pendingDiscard){s.discarded.push(...s.table);s.table=[];s.tableOwners=[];s.pendingDiscard=false;s.active=s.active.filter(i=>s.hands[i].length);s.threshold=activeCount(s);}
  if(!s.active.includes(actor))throw Error('Eliminated player');
  const hand=s.hands[actor],top=s.table.at(-1);
  if(action.kind==='play'){
   if(!Number.isInteger(action.index)||action.index<0||action.index>=hand.length) throw Error('Invalid card');
   const [card]=hand.splice(action.index,1);
   s.last={actor,kind:'play',card,violation:top!==undefined&&!beats(card,top,s.trump)};
-  s.table.push(card);
+  s.tableOwners ??= s.table.map(()=>-1);
+  s.table.push(card);s.tableOwners.push(actor);
   s.pendingDiscard=s.table.length===s.threshold;
   if(s.pendingDiscard){const remaining=s.active.filter(i=>s.hands[i].length);s.turn=hand.length?actor:Array.from({length:s.hands.length},(_,k)=>(actor+k+1)%s.hands.length).find(i=>remaining.includes(i))??actor;if(remaining.length===1)s.pendingDefeat=remaining[0];if(!remaining.length){s.pendingDefeat=actor;s.pendingDraw=true;}}else s.turn=nextActive(s,actor);
  }else if(action.kind==='take'){
   if(!top) throw Error('Empty table: '+JSON.stringify({actor,active:s.active,sizes:s.hands.map(h=>h.length),threshold:s.threshold,previousDiscard:state.pendingDiscard}));
   const violation=hand.some(card=>beats(card,top,s.trump));
+  s.tableOwners ??= s.table.map(()=>-1);
+  const owner=s.tableOwners.shift();
   const card=s.table.shift()!;
   hand.push(card);s.last={actor,kind:'take',card,violation};
+  if(owner!==undefined&&owner>=0&&owner!==actor&&!s.hands[owner].length&&!s.tableOwners.includes(owner)){
+   s.active=s.active.filter(i=>i!==owner);s.threshold=activeCount(s);
+  }
+  if(s.active.length===1){s.pendingDefeat=s.active[0];s.turn=s.active[0];return s;}
   s.turn=nextActive(s,actor);
+  if(s.table.length>=s.threshold){s.pendingDiscard=true;const remaining=s.active.filter(i=>s.hands[i].length);s.turn=remaining.includes(actor)?actor:remaining[0]??actor;if(remaining.length<=1){s.pendingDefeat=remaining[0]??actor;s.pendingDraw=!remaining.length;}return s;}
   if(!s.table.length){
    // When the last table card is taken and only one hand remains, resolve defeat before another move.
    const remaining=s.active.filter(i=>s.hands[i].length);
