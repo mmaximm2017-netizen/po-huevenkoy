@@ -218,3 +218,12 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
  #game[data-count="4"] #table{min-height:0}
  #game[data-count="4"] #actions{gap:4px}
 }
+
+#hand.hand-fan{display:flex;flex-wrap:nowrap;justify-content:center;align-items:flex-end;width:100%;min-width:0;gap:0;padding:12px 0 4px;--w:clamp(48px,16vw,86px);--step:min(var(--w),calc((100% - var(--w))/max(1,var(--count) - 1)))}
+#hand.hand-fan .card{width:var(--w);flex:0 0 var(--w);margin:0;position:relative}
+#hand.hand-fan .card+.card{margin-left:calc(var(--step) - var(--w))}
+#hand.hand-fan .card.selected{z-index:3;transform:translateY(-12px)}
+#game[data-phase="two"] #table{max-width:48%;min-width:0;--card-w:clamp(32px,10vw,58px)}
+#game[data-phase="two"] #cards{flex-wrap:nowrap;gap:2px}
+#game[data-phase="two"] #cards .card{flex-shrink:0}
+@media(orientation:landscape) and (max-height:500px){#hand.hand-fan{--w:42px;padding-top:8px}#game[data-phase="two"] #table{--card-w:36px}}
