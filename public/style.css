@@ -50,3 +50,6 @@
 #status{font-size:12px;letter-spacing:.015em}
 #trump{font-size:12px;color:#ead6a4}
 @media(orientation:landscape) and (max-height:500px){:root{--card-w:42px}#game:not([hidden]){padding:4px;gap:3px}#hand{padding:2px 0}#actions button{padding:4px 8px}}
+
+.empty-stack{width:var(--card-w);aspect-ratio:5/7;border:1px dashed #b5c5b07a;border-radius:6px;background:#102e2420;color:#d5bb82;font-size:22px;padding:0}
+#table{min-width:100px;min-height:90px}
