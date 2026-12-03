@@ -2,7 +2,7 @@ import type { Card } from './cards';
 import type { PhaseOne } from './phase-one';
 import { activeCount, nextActive, type PhaseTwo } from './phase-two';
 
-export type Penalty = { offender: number; awaiting: number[]; correct: boolean };
+export type Penalty = { offender: number; awaiting: number[]; correct: boolean; accuser?:number; accused?:number; reason?:string; gift?:{actor:number;card:Card} };
 export type PenaltyState =
  | { phase: 1; state: PhaseOne; penalty: Penalty }
  | { phase: 2; state: PhaseTwo; penalty: Penalty };
@@ -25,7 +25,7 @@ export function challengeOne(previous: PhaseOne, accuser: number): PenaltyState 
  s.last = null;
  s.turn = (offender + 1) % s.stacks.length;
  if (!s.deck.length && s.finalCard) s.finalRecipient = s.turn;
- return {phase:1,state:s,penalty:{offender,correct:last.violation,awaiting:s.stacks.flatMap((h,i)=>i!==offender&&h.length?[i]:[])}};
+ return {phase:1,state:s,penalty:{offender,accuser,accused:last.actor,reason:!last.violation?'Нарушения не было':last.kind==='draw'?'Взял карту из колоды, хотя мог переложить свою':last.kind==='takeOwn'?'Взял свою карту без подходящей стопки':'Положил карту не по правилам',correct:last.violation,awaiting:s.stacks.flatMap((h,i)=>i!==offender&&h.length?[i]:[])}};
 }
 export function challengeTwo(previous: PhaseTwo, accuser: number): PenaltyState {
  const s = structuredClone(previous), last = s.last;
@@ -35,15 +35,17 @@ export function challengeTwo(previous: PhaseTwo, accuser: number): PenaltyState 
  const offender = last.violation ? last.actor : accuser;
  s.hands[offender].push(...s.table);
  s.table = []; s.pendingDiscard = false; s.pendingDefeat = null; s.last = null;
- return {phase:2,state:s,penalty:{offender,correct:last.violation,awaiting:s.hands.flatMap((h,i)=>i!==offender&&h.length?[i]:[])}};
+ return {phase:2,state:s,penalty:{offender,accuser,accused:last.actor,reason:!last.violation?'Нарушения не было':last.kind==='take'?'Взял нижнюю карту, хотя мог побить верхнюю':'Не побил верхнюю карту по правилам',correct:last.violation,awaiting:s.hands.flatMap((h,i)=>i!==offender&&h.length?[i]:[])}};
 }
 export function respondPenalty(previous: PenaltyState, actor: number, index: number | null): PenaltyState {
  const p = structuredClone(previous);
  if (!p.penalty.awaiting.includes(actor)) throw Error('Response unavailable');
  const hands = p.phase === 1 ? p.state.stacks : p.state.hands;
+ delete p.penalty.gift;
  if (index !== null) {
   if (!Number.isInteger(index)||index<0||index>=hands[actor].length) throw Error('Invalid card');
   const [card]: Card[] = hands[actor].splice(index,1);
+  p.penalty.gift={actor,card};
   if(p.phase===1) hands[p.penalty.offender].unshift(card);
   else hands[p.penalty.offender].push(card);
  }
