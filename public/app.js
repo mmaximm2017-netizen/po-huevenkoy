@@ -52,7 +52,7 @@ function render(){
  }
  if(g.mode==='two'){
  $('trump').textContent=g.trump?'Козырь '+suits[g.trump]:'Без козыря';
- g.table.forEach((c,i)=>cards.append(card(c,()=>{if(turn&&i===0&&!g.pendingDiscard)two('take');})));
+ if(g.pendingDiscard){cards.append(node('div','discard-notice','Отбой'));if(turn&&g.pendingDefeat===null&&!g.paused)$('status').textContent='Отбой. Начните новый круг любой картой';}else g.table.forEach((c,i)=>cards.append(card(c,()=>{if(turn&&i===0)two('take');})));
  g.own.forEach((c,i)=>{const b=card(c,()=>{if(!turn)return;if(selected===i){two('play',i);selected=null;}else{selected=i;render();}});if(selected===i)b.classList.add('selected');if(turn)drag(b,()=>two('play',i),el=>!!el?.closest('#table'));hand.append(b);});
  if(turn&&selected!==null)button(actions,'Положить карту',()=>two('play',selected));
  if(a>=0&&g.pendingDefeat===a)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
