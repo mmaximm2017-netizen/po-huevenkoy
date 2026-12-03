@@ -1,6 +1,6 @@
 import type {Service} from './service';
 import type {TrainingSave} from '../engine/training';
-export type Database={version:1;service:Service;training:Record<string,TrainingSave>};
+export type Database={version:1;identities?:Record<string,{name:string;photo?:string}>;service:Service;training:Record<string,TrainingSave>};
 export interface Storage{
  read():Promise<Database|null>;
  write(value:Database):Promise<void>;
