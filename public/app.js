@@ -60,7 +60,7 @@ function render(){
  room.seats.forEach((s,i)=>{const el=node('div','seat'+(g.turn===i?' turn':''));el.dataset.target=String(i);el.dataset.position=String((i-(a<0?0:a)+room.seats.length)%room.seats.length);el.append(avatar(s,i));el.append(node('div','name',name(s,i)),node('div','seat-count',String(g.sizes?.[i]??0)+' '+cardWord(g.sizes?.[i]??0)));if(g.turn===i&&!g.paused&&g.mode!=='penalty')el.append(node('span','turn-label',i===a?'Ваш ход':'Ходит'));if(g.mode==='one'||g.mode==='penalty'&&g.phase===1){const top=g.tops?.[i];if(top){const b=card(top,()=>{if(g.mode==='one'&&turn){if(g.held){if(i!==a||g.held.source==='deck')one('place',i);}else if(i===a){selected=selected===-1?null:-1;render();}else if(selected===-1)transferOwn(i);}});if(g.mode==='one'&&turn&&i===a&&!g.held){if(selected===-1)b.classList.add('selected');drag(b,target=>transferOwn(Number(target.closest('[data-target]').dataset.target)),target=>{const t=target?.closest('[data-target]');return !!t&&Number(t.dataset.target)!==a&&!!g.tops[Number(t.dataset.target)];});}el.append(b);}else if(i===a&&g.mode==='one'&&g.held&&turn){const slot=node('button','empty-stack','＋');slot.type='button';slot.setAttribute('aria-label','Положить в свою стопку');slot.onclick=()=>one('place',i);el.append(slot);}}if(g.mode==='one'&&turn&&(g.tops?.[i]||i===a))el.onclick=e=>{if(!e.target.closest('button')){if(g.held)one('place',i);else if(selected===-1&&i!==a)transferOwn(i);}};opponents.append(el);});
  $('status').textContent=g.paused?'Партия приостановлена':g.mode==='penalty'?'Штраф':turn?'Ваш ход':g.turn===undefined?'Ожидание':'Ход: '+name(room.seats[g.turn],g.turn);
  if(g.mode==='one'){
- if(g.deckCount){deck.append(card(null,()=>{if(turn&&!g.held){selected=null;one('draw');}}),node('div','',String(g.deckCount)));}
+ if(g.deckCount||g.held?.source==='deck'){const back=card(null,()=>{if(turn&&!g.held&&g.deckCount){selected=null;one('draw');}});back.disabled=!!g.held||!turn||!g.deckCount;back.classList.add('deck-back');if(!g.deckCount)back.classList.add('deck-exhausted');deck.append(back,node('div','',String(g.deckCount)));}
  if(g.held){const b=card(g.held.card);if(turn)drag(b,el=>one('place',Number(el.closest('[data-target]').dataset.target)),el=>{const t=el?.closest('[data-target]');if(!t)return false;const i=Number(t.dataset.target);return i===a?g.held.source==='deck':!!g.tops[i];});if(g.held.source==='own'){b.classList.add('selected');const origin=opponents.querySelector('[data-target="'+g.turn+'"]');origin?.querySelector('.card')?.remove();origin?.append(b);}else cards.append(b);}
  if(g.finalRecipient!==null&&a>=0&&g.sizes[a]>0)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
  }
@@ -136,7 +136,7 @@ async function animateAction(previous,next){
  const ghost=card(last.card);
  const sourceCard=source.matches('.card')?source:null;
  const oldVisibility=sourceCard?.style.visibility;
- if(sourceCard)sourceCard.style.visibility='hidden';
+ if(sourceCard&&last.kind!=='draw')sourceCard.style.visibility='hidden';
  animating=true;$('game').classList.add('animating');
  document.querySelectorAll('#opponents .seat').forEach(el=>el.classList.toggle('turn',Number(el.dataset.target)===last.actor));
  Object.assign(ghost.style,{position:'fixed',margin:'0',left:a.left+a.width/2+'px',top:a.top+a.height/2+'px',transform:'translate(-50%,-50%)',pointerEvents:'none',zIndex:999});
