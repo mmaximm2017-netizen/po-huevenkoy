@@ -38,18 +38,33 @@ function render(){
  $('status').textContent=g.paused?'Партия приостановлена':g.mode==='penalty'?'Штраф':turn?'Ваш ход':g.turn===undefined?'Ожидание':'Ход: '+name(room.seats[g.turn],g.turn);
  if(g.mode==='one'){
  if(g.deckCount){deck.append(card(null,()=>{if(turn&&!g.held)one('draw');}),node('div','',String(g.deckCount)));}
- if(g.held)cards.append(card(g.held.card));
+ if(g.held){const b=card(g.held.card);if(turn)drag(b,el=>one('place',Number(el.closest('[data-target]').dataset.target)),el=>!!el?.closest('[data-target]'));cards.append(b);}
  if(g.finalRecipient!==null&&a>=0&&g.sizes[a]>0)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
  }
  if(g.mode==='two'){
  $('trump').textContent=g.trump?'Козырь '+suits[g.trump]:'Без козыря';
  g.table.forEach((c,i)=>cards.append(card(c,()=>{if(turn&&i===0&&!g.pendingDiscard)two('take');})));
- g.own.forEach((c,i)=>{const b=card(c,()=>{if(!turn)return;if(selected===i){two('play',i);selected=null;}else{selected=i;render();}});if(selected===i)b.classList.add('selected');hand.append(b);});
+ g.own.forEach((c,i)=>{const b=card(c,()=>{if(!turn)return;if(selected===i){two('play',i);selected=null;}else{selected=i;render();}});if(selected===i)b.classList.add('selected');if(turn)drag(b,()=>two('play',i),el=>!!el?.closest('#table'));hand.append(b);});
  if(turn&&selected!==null)button(actions,'Положить карту',()=>two('play',selected));
  if(g.pendingDefeat===a)button(actions,'Признать поражение',()=>move({kind:'confirm'}));
  }
  if(g.mode==='penalty'&&g.awaiting.includes(a)){g.own.forEach((c,i)=>hand.append(card(c,()=>move({kind:'penalty',index:i}))));button(actions,'Не давать карту',()=>move({kind:'penalty',index:null}));}
  if(a>=0&&g.mode!=='penalty'&&(g.mode==='one'||g.sizes[a]>0)&&g.last&&g.last.actor!==a)button(actions,'По хуёвенькой',()=>move({kind:'challenge'}),g.paused);
  if(g.paused){if(admin)button(actions,'Продолжить',()=>send({kind:'resume'}));if(a>=0||admin)button(actions,'Завершить',()=>send({kind:'terminate'}));}
+}
+function drag(b,drop,accept){
+ b.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return;
+ const x=e.clientX,y=e.clientY;let moved=false,ghost=null;
+ b.setPointerCapture(e.pointerId);
+ const cleanup=()=>{ghost?.remove();b.removeEventListener('pointermove',onmove);b.removeEventListener('pointerup',up);b.removeEventListener('pointercancel',cleanup);};
+ const onmove=ev=>{
+ if(!moved&&Math.hypot(ev.clientX-x,ev.clientY-y)<8)return;
+ if(!moved){moved=true;ghost=b.cloneNode(true);Object.assign(ghost.style,{position:'fixed',zIndex:1000,pointerEvents:'none',opacity:.9,margin:0});document.body.append(ghost);}
+ ghost.style.left=ev.clientX-b.offsetWidth/2+'px';ghost.style.top=ev.clientY-b.offsetHeight/2+'px';
+ };
+ const up=ev=>{const target=document.elementFromPoint(ev.clientX,ev.clientY);cleanup();if(moved){b.addEventListener('click',e=>{e.stopImmediatePropagation();e.preventDefault();},{capture:true,once:true});if(accept(target))drop(target);}};
+ b.addEventListener('pointermove',onmove);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',cleanup);
+ });
 }
 connect();
