@@ -1,3 +1,4 @@
+import {defaults,notices,sendNotice,type Notice,type NotificationKind} from './notifications';
 import {trainingCommand,trainingView} from './training-service';
 import {pause,plan,tick} from '../engine/bot-session';
 import {ranking,profile} from './rating';
@@ -29,6 +30,17 @@ export class RealtimeHub{
  if(++c.requests>12||message.length>32768){peer.send(JSON.stringify({type:'error',error:'Rate or size limit'}));return;}
  try{
  const raw=JSON.parse(message);
+ if(raw?.kind==='notificationPreference'){
+ const kind=raw.notification as NotificationKind;
+ if(!Object.hasOwn(defaults,kind)||typeof raw.enabled!=='boolean')throw Error('Invalid preference');
+ await this.repo.transact(db=>{if(!db.service.room.allowlist.includes(c.id))throw Error('Forbidden');return {db:{...db,notificationPreferences:{...db.notificationPreferences,[c.id]:{...defaults,...db.notificationPreferences?.[c.id],[kind]:raw.enabled}}},result:null};});
+ await this.broadcast();return;
+ }
+ if(raw?.kind==='invite'){
+ const db=await this.repo.read(),target=raw.target;
+ if(c.id!==db.service.room.creator||typeof target!=='string'||target===c.id||!db.service.room.allowlist.includes(target))throw Error('Forbidden');
+ await this.notify([{id:target,kind:'invite',text:'Вас приглашают в игровую комнату.'}]);return;
+ }
  if(typeof raw?.kind==='string'&&raw.kind.startsWith('training')){const result=await trainingCommand(this.repo,c.id,raw,now);peer.send(JSON.stringify({type:'training',training:result}));await this.broadcast();return;}
  if(raw?.kind==='chat'||raw?.kind==='reaction'){
  const {service}=await this.repo.read();
@@ -41,7 +53,9 @@ export class RealtimeHub{
  }
  const command=parseCommand(raw);
  if(command.kind==='presence')throw Error('Presence is managed by transport');
+ const before=(await this.repo.read()).service.room;
  const result=await execute(this.repo,c.id,command,now);
+ await this.notify(notices(before,(await this.repo.read()).service.room));
  peer.send(JSON.stringify({type:'result',...result}));
  }catch{peer.send(JSON.stringify({type:'error',error:'Command rejected'}));}
  await this.broadcast();
@@ -58,6 +72,7 @@ export class RealtimeHub{
  disconnect(peer:Peer,now=Date.now()){return this.serial(async()=>{await this.remove(peer,now);await this.broadcast();});}
  tick(now=Date.now()){return this.serial(async()=>{
  for(const c of [...this.clients.values()])if(now>=c.expires){await this.remove(c.peer,now);c.peer.close(1008,'Expired');}
+ const before=(await this.repo.read()).service.room;
  await this.repo.transact(db=>{
  const training={...db.training};
  for(const id of new Set([...this.clients.values()].map(c=>c.id))){
@@ -66,13 +81,15 @@ export class RealtimeHub{
  }
  return {db:{...db,training,service:botTick(db.service,now)},result:null};
  });
+ await this.notify(notices(before,(await this.repo.read()).service.room));
  await this.broadcast();
  });}
+ private async notify(items:Notice[]){if(!items.length)return;const db=await this.repo.read();await Promise.all(items.filter(n=>db.service.room.allowlist.includes(n.id)&&(db.notificationPreferences?.[n.id]?.[n.kind]??defaults[n.kind])).map(n=>sendNotice(this.token,n).catch(()=>undefined)));}
  private async broadcast(){
- const {service,identities={},training}=await this.repo.read();
+ const {service,identities={},training,notificationPreferences}=await this.repo.read();
  for(const c of [...this.clients.values()]){
  if(!service.room.allowlist.includes(c.id)){this.clients.delete(c.peer);c.peer.close(1008,'Forbidden');continue;}
- try{c.peer.send(JSON.stringify({type:'state',admin:c.id===service.room.creator?{allowlist:service.room.allowlist,games:service.ledger.games.filter(g=>!g.annulled).slice(-100).reverse()}:null,training:training[c.id]?trainingView(training[c.id]):null,room:roomView(service.room,c.id),names:Object.fromEntries(Object.entries(identities).map(([id,v])=>[id,v.name])),photos:Object.fromEntries(Object.entries(identities).filter(([,v])=>v.photo).map(([id,v])=>[id,v.photo])),ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id),profiles:{3:profile(service.ledger,c.id,3),4:profile(service.ledger,c.id,4)}}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
+ try{c.peer.send(JSON.stringify({type:'state',notificationPreferences:notificationPreferences?.[c.id]??defaults,admin:c.id===service.room.creator?{allowlist:service.room.allowlist,games:service.ledger.games.filter(g=>!g.annulled).slice(-100).reverse()}:null,training:training[c.id]?trainingView(training[c.id]):null,room:roomView(service.room,c.id),names:Object.fromEntries(Object.entries(identities).map(([id,v])=>[id,v.name])),photos:Object.fromEntries(Object.entries(identities).filter(([,v])=>v.photo).map(([id,v])=>[id,v.photo])),ratings:{3:ranking(service.ledger,3),4:ranking(service.ledger,4)},profile:profile(service.ledger,c.id),profiles:{3:profile(service.ledger,c.id,3),4:profile(service.ledger,c.id,4)}}));}catch{try{c.peer.close(1011,'Transport error');}catch{}}
  }
  }
 }
