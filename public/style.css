@@ -135,3 +135,26 @@
 #hand .suit-row-cards .card.selected{z-index:2;transform:translateY(-5px)}
 #game:has(.suit-row){grid-template-rows:minmax(130px,1fr) auto auto auto;gap:6px}
 @media(orientation:landscape) and (max-height:500px){.suit-row-cards{--w:42px}.suit-row-label{font-size:18px}#game:has(.suit-row){grid-template-rows:minmax(85px,1fr) auto auto auto}}
+
+/* Refined club interface */
+.brand{font-size:0}.brand small{font-size:11px;color:#a8b8aa}
+.lobby-logo{padding:5px 0 14px}.logo-fan{height:61px}.logo-fan span{width:38px;height:55px;font-size:18px}.logo-title{font-size:clamp(20px,5.8vw,34px);padding:7px 13px}.logo-suits{font-size:19px}
+#lobby h1,#roster,#lobby-controls{border-color:#bca16a55}
+button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opacity:.8}
+#lobby-controls .lobby-start:disabled{opacity:.42;box-shadow:none}
+#game:not([hidden]){border-width:1px;box-shadow:inset 0 0 0 1px #e1bd7140,inset 0 0 40px #001c12}
+#opponents .seat.turn .avatar{border-color:#a9e77d;box-shadow:0 0 0 2px #78c65b}
+#opponents .seat .name{border-color:#b78b4b55;padding:2px 9px}
+.turn-label{font-size:10px;font-weight:700;color:#b7ed9c}
+#game:has(.turn-label) #status{min-height:0}
+#game:has(.turn-label) #status:not(:empty){font-size:11px}
+#table{justify-self:center;justify-content:center}
+#deck:empty,#cards:empty,#trump:empty{display:none}
+.card.back{background-color:#173b50;background-image:repeating-linear-gradient(45deg,transparent 0 5px,#d1ad6255 5px 6px,transparent 6px 11px),repeating-linear-gradient(-45deg,transparent 0 5px,#d1ad6255 5px 6px,transparent 6px 11px);border:4px double #e6ca8b}
+.card:not(.back){box-shadow:0 1px 0 #b6a17b,0 3px 5px #0005}
+.pip-field{inset:20% 19%}.pip{font-size:.58em}
+.card.pip-card .suit,.card.court-card .suit{top:1.05em;left:4px;font-size:.58em}
+#hand:has(.suit-row){padding:3px 0;gap:4px}
+#game:has(.suit-row){grid-template-rows:minmax(115px,1fr) auto auto auto}
+@media(orientation:portrait){#game:has(.suit-row) #opponents .seat .avatar{width:30px;height:30px}.suit-row-cards{--w:clamp(38px,10vw,58px)}}
+@media(orientation:landscape) and (max-height:500px){#game:has(.suit-row){grid-template-rows:minmax(85px,1fr) auto auto auto}.suit-row-cards{--w:34px}}
