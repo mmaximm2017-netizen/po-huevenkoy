@@ -21,7 +21,7 @@ function connect(){
  if(m.type==='chat'){if(inTraining)return;showMessage(m.actor,m.text);return;}
  if(m.type==='error'){pendingOwnTarget=null;$('notice').textContent='Действие отклонено';return;}
  if(m.room){retry=1000;$('connection').textContent='В сети';$('notice').textContent='';const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;room=inTraining&&training?training.room:sharedRoom;if(previous?.game?.revision!==room?.game?.revision||previous?.game?.mode!==room?.game?.mode)selected=null;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.notificationPreferences)for(const [k,v] of Object.entries(m.notificationPreferences)){if(notificationInputs[k])notificationInputs[k].checked=v;}
- if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;await animateAction(previous,room);render();feedback(previous,room);if(pendingOwnTarget!==null){const target=pendingOwnTarget;pendingOwnTarget=null;if(room.game?.mode==='one'&&room.game.turn===room.actor&&room.game.held?.source==='own'&&room.game.tops[target])one('place',target);}}
+ if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;await animateAction(previous,room);render();await showAccusation(previous,room);feedback(previous,room);if(pendingOwnTarget!==null){const target=pendingOwnTarget;pendingOwnTarget=null;if(room.game?.mode==='one'&&room.game.turn===room.actor&&room.game.held?.source==='own'&&room.game.tops[target])one('place',target);}}
  }).catch(()=>{animating=false;render();});};
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
@@ -86,8 +86,28 @@ function drag(b,drop,accept){
  b.addEventListener('pointermove',onmove);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',cleanup);
  });
 }
+async function showAccusation(previous,next){
+ const g=next?.game,p=previous?.game;
+ if(g?.mode!=='penalty'||p?.mode==='penalty'||g.accuser===undefined||g.accused===undefined)return;
+ const from=document.querySelector('[data-target="'+g.accuser+'"] .avatar'),to=document.querySelector('[data-target="'+g.accused+'"] .avatar');
+ const overlay=node('div','accusation-overlay');
+ overlay.setAttribute('role','status');
+ const panel=node('div','accusation-panel');
+ panel.append(node('strong','','По хуёвенькой!'),node('div','accusation-names',name(next.seats[g.accuser],g.accuser)+' → '+name(next.seats[g.accused],g.accused)),node('div','',g.reason||'Проверка действия'),node('b',g.correct?'verdict-correct':'verdict-false',g.correct?'Обвинение подтверждено':'Ложное обвинение'));
+ overlay.append(panel);document.body.append(overlay);
+ let arrow;
+ if(from&&to){const a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),x=a.left+a.width/2,y=a.top+a.height/2,dx=b.left+b.width/2-x,dy=b.top+b.height/2-y;arrow=node('div','accusation-arrow');Object.assign(arrow.style,{left:x+'px',top:y+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'});overlay.append(arrow);}
+ const punished=document.querySelector('[data-target="'+g.offender+'"]');punished?.classList.add('accusation-punished');
+ animating=true;
+ try{await new Promise(resolve=>setTimeout(resolve,3000));}finally{overlay.remove();punished?.classList.remove('accusation-punished');animating=false;}
+}
 async function animateAction(previous,next){
  const g=next?.game,p=previous?.game;
+ if(g?.mode==='penalty'&&p?.mode==='penalty'&&g.revision===p.revision+1&&g.gift){
+ const from=document.querySelector('[data-target="'+g.gift.actor+'"]'),to=document.querySelector('[data-target="'+g.offender+'"]');
+ if(from&&to&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),ghost=card(g.gift.card);Object.assign(ghost.style,{position:'fixed',left:a.left+a.width/2+'px',top:a.top+a.height/2+'px',pointerEvents:'none',zIndex:999});document.body.append(ghost);animating=true;try{await ghost.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px))'}],{duration:620,fill:'forwards'}).finished;}finally{ghost.remove();animating=false;}}
+ return;
+ }
  if(!g||!p||g.revision!==p.revision+1||!g.last||g.mode==='penalty'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const last=g.last;if(last.kind==='takeOwn')return;
  const seat=i=>document.querySelector('[data-target="'+i+'"]');
