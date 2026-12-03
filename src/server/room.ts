@@ -1,4 +1,4 @@
-import {newGame,type GameAction} from '../engine/game';
+import {newGame,type Game,type GameAction} from '../engine/game';
 import {createSession,dispatch,pause,plan,tick,type Session} from '../engine/bot-session';
 export type Seat={id:string;bot:boolean};
 export type Room={creator:string;allowlist:string[];seats:Seat[];online:string[];session:Session|null;timer:30|60|120|null;deadline:number|null;votes:string[];previousLoser:number|null};
@@ -7,6 +7,10 @@ export function createRoom(creator:string,allowlist:string[]):Room{
 }
 function allowed(r:Room,id:string){if(!r.allowlist.includes(id))throw Error('Forbidden');}
 function admin(r:Room,id:string){allowed(r,id);if(id!==r.creator)throw Error('Creator only');}
+function deadlineFor(g:Game,timer:Room['timer'],now:number):number|null{
+ if(timer===null||g.mode==='finished'||(g.mode==='two'&&g.state.pendingDefeat!==null)||(g.mode==='one'&&g.state.finalRecipient!==null))return null;
+ return now+timer*1000;
+}
 function active(r:Room){return r.session!==null&&r.session.game.mode!=='finished';}
 export function roster(r:Room,id:string,seats:Seat[],random=Math.random):Room{
  admin(r,id);if(active(r))throw Error('Game active');
@@ -39,7 +43,7 @@ export function move(r:Room,id:string,action:GameAction,revision:number,now:numb
  if(actor<0||!r.online.includes(id)||!r.session||!active(r))throw Error('Action unavailable');
  if(r.deadline!==null&&now>=r.deadline)throw Error('Timer expired');
  const session=dispatch(r.session,actor,action,revision,now);
- return {...r,session,deadline:session.game.mode==='finished'||r.timer===null?null:now+r.timer*1000};
+ return {...r,session,deadline:deadlineFor(session.game,r.timer,now)};
 }
 export function expire(r:Room,now:number):Room{
  if(!active(r)||r.deadline===null||now<r.deadline)return r;
@@ -47,7 +51,7 @@ export function expire(r:Room,now:number):Room{
 }
 export function resume(r:Room,id:string,now:number):Room{
  admin(r,id);if(!active(r)||!r.session!.paused||r.seats.some(s=>!s.bot&&!r.online.includes(s.id)))throw Error('Cannot resume');
- return {...r,session:{...pause(r.session!,false),lastActionAt:now},deadline:r.timer===null?null:now+r.timer*1000,votes:[]};
+ return {...r,session:{...pause(r.session!,false),lastActionAt:now},deadline:deadlineFor(r.session!.game,r.timer,now),votes:[]};
 }
 export function terminate(r:Room,id:string):Room{
  allowed(r,id);if(!active(r))throw Error('No active game');
@@ -64,5 +68,5 @@ export function advanceBots(r:Room,now:number,random=Math.random):Room{
  const planned=plan(current.session!,now,random);
  const session=tick(planned,now);
  const changed=session.game.revision!==current.session!.game.revision;
- return {...current,session,deadline:session.game.mode==='finished'?null:changed&&current.timer!==null?now+current.timer*1000:current.deadline};
+ return {...current,session,deadline:changed?deadlineFor(session.game,current.timer,now):current.deadline};
 }
