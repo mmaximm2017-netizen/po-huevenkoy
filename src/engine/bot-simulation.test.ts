@@ -28,7 +28,7 @@ describe('mixed game simulations',()=>{
  if(s.game.mode!=='finished')expect(allCards(s.game).map(c=>c.suit+c.rank).sort().join(','),'seed '+seed+' revision '+s.game.revision).toBe(deck);
  }
  expect(s.game.mode,'seed '+seed+' revision '+s.game.revision).toBe('finished');
- if(s.game.mode==='finished'){expect(s.game.points[s.game.loser]).toBe(s.game.remaining*(count-1));expect(s.game.points.filter(p=>p!==0)).toHaveLength(1);}
+ if(s.game.mode==='finished'){if(s.game.loser<0){expect(s.game.remaining).toBe(0);expect(s.game.points).toEqual(Array(count).fill(0));}else{expect(s.game.points[s.game.loser]).toBe(s.game.remaining*(count-1));expect(s.game.points.filter(p=>p!==0)).toHaveLength(1);}}
  }
  },30000);
 });
