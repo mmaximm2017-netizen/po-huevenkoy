@@ -64,10 +64,10 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await expect(page.locator('.member-state.ready')).toHaveCount(2);
  await expect(page.locator('.logo-fan span')).toHaveCount(4);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.locator('#lobby-controls select').selectOption('60');
+ await page.getByRole('button',{name:'60 сек',exact:true}).click();
  await expect(page.getByRole('button',{name:'Начать партию',exact:true})).toBeDisabled();
  await page.evaluate(()=>window.mockSocket.onmessage({data:JSON.stringify({type:'state',room:{actor:0,creator:'1',seats:[{id:'1',online:true},{id:'2',online:true},{id:'bot-0',bot:true}],game:null}})}));
- await page.locator('#lobby-controls select').selectOption('60');
+ await page.getByRole('button',{name:'60 сек',exact:true}).click();
  await page.getByRole('button',{name:'Начать партию',exact:true}).click();
  expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'start',timer:60});
  expect(errors).toEqual([]);
