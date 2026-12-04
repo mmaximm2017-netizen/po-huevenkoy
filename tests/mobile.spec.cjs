@@ -55,7 +55,12 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await page.waitForFunction(()=>window.mockSocket?.onmessage);
  await page.evaluate(()=>window.mockSocket.onmessage({data:JSON.stringify({type:'state',room:{actor:0,creator:'1',seats:[{id:'1',online:true},{id:'2',online:false},{id:'bot-0',bot:true}],game:null},names:{'2':'Друг'}})}));
  await expect(page.locator('#lobby')).toBeVisible();
+ await expect(page.locator('.lobby-member')).toHaveCount(0);
+ await page.getByRole('button',{name:'Играть с друзьями',exact:true}).click();
  await expect(page.locator('.lobby-member')).toHaveCount(3);
+ await page.getByRole('button',{name:'← Назад',exact:true}).click();
+ await expect(page.locator('.lobby-member')).toHaveCount(0);
+ await page.getByRole('button',{name:'Играть с друзьями',exact:true}).click();
  await expect(page.locator('.member-state.ready')).toHaveCount(2);
  await expect(page.locator('.logo-fan span')).toHaveCount(4);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
