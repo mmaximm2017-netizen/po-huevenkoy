@@ -52,7 +52,7 @@ export function decide(o:Observation,m:BotMemory,random=Math.random):Decision|nu
   if(wrong.length&&random()<risk)return decision({kind:'two',action:{kind:'play',index:pick(wrong)}},'Рискнуть неправильным ходом',true);
   return decision({kind:'two',action:{kind:'take'}},'Взять нижнюю карту');
  }
- if(top&&random()<risk)return decision({kind:'two',action:{kind:'take'}},'Рискнуть взятием карты',true);
+ // A bot must beat the top card whenever a legal beating card exists.
  const score=(i:number)=>{
   const card=o.own[i];
   const rememberedHigher=m.seen.filter(c=>c.suit===card.suit&&c.rank>card.rank).length;
