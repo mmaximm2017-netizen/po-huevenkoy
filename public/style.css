@@ -340,3 +340,15 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 #roster:empty{display:none}
 #app>.preferences:has(.screen-nav){overflow-y:auto}
 #app>.preferences:has(.screen-nav) .stat-row{padding:16px 4px}
+
+/* Mode-first lobby navigation. */
+#lobby[data-page] #lobby-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px}
+#lobby[data-page="home"] #lobby-controls>button{grid-row:auto;grid-column:auto;width:100%;margin:0;min-height:48px}
+#lobby[data-page="home"] #lobby-controls>.menu-primary{grid-column:1/-1;min-height:54px;font-size:17px;font-weight:650}
+#lobby[data-page="home"] #lobby-controls>.menu-admin{grid-column:1/-1;background:transparent;box-shadow:none;font-size:13px;border-color:transparent}
+#lobby[data-page]:not([data-page="home"]) .lobby-logo{display:none}
+#lobby[data-page] #lobby-controls>.menu-back{grid-column:1/-1;grid-row:1;justify-self:start;width:auto;min-width:100px}
+#lobby[data-page] #lobby-controls>.training-picker{grid-column:1/-1;display:grid;gap:14px;padding:12px}
+#lobby[data-page="friends"] #lobby-controls>.lobby-start{grid-column:1/-1;grid-row:auto}
+#lobby[data-page="home"] #roster:empty,#lobby[data-page="rated"] #roster:empty,#lobby[data-page="training"] #roster:empty{display:none}
+#lobby[data-page="home"] .lobby-logo{margin-bottom:8px}
