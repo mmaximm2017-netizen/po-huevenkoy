@@ -5,7 +5,8 @@ tg?.ready();tg?.expand();
 let adminData=null,adminOpen=false;
 let training=null,sharedRoom=null,inTraining=false;
 let visualQueue=Promise.resolve(),animating=false;
-let botRating=false,statsTab='table';
+let botRating=false,statsTab='table',menuPage='home',chosenTimer='null';
+function navigateMenu(page){menuPage=page;showStats=false;render();window.scrollTo(0,0);}
 function navigateStats(open){showStats=open;statsTab='table';render();window.scrollTo(0,0);}
 const botNames=['Зидан','Роналдиньо','Роналдо'];
 let socket,room,selected=null,retry=1000,stats=null,names={},photos={},showStats=false,format=3,profileFormat='all';
@@ -49,13 +50,25 @@ function render(){
  if(!$('lobby').hidden&&showStats){$('lobby').hidden=true;const body=$('rating-body');body.replaceChildren();if(stats)renderStats(body);return;}
  if(!$('lobby').hidden){
  const roster=$('roster'),controls=$('lobby-controls');roster.replaceChildren();controls.replaceChildren();
- if(g?.mode==='finished')roster.append(node('h2','',g.loser<0?'Ничья · 0 очков':name(room.seats[g.loser],g.loser)+' проиграл: '+g.points[g.loser]+' очков'));
- const members=node('div','lobby-members');room.seats.forEach((s,i)=>{const tile=node('div','lobby-member');tile.append(avatar(s,i),node('strong','',name(s,i)),node('span','member-state'+(s.online||s.bot?' ready':''),s.online||s.bot?'✓ В сети':'Не в сети'));members.append(tile);});for(let i=room.seats.length;i<3;i++){const tile=node(admin?'button':'div','lobby-member vacant');if(admin){tile.type='button';tile.onclick=()=>controls.querySelector('.roster-edit')?.click();}tile.append(node('span','avatar','+'),node('span','','Свободно'));members.append(tile);}if(!offline||g?.mode==='finished')roster.append(members);
- button(controls,'Рейтинг',()=>{showStats=true;if(stats){const human=stats.profile?.history?.[0],bot=stats.botProfile?.history?.[0];botRating=offline||!!bot&&(!human||bot.date>=human.date);const latest=botRating?bot:human;format=latest?.format??(room.seats.length===4?4:3);}navigateStats(true);}).classList.add('lobby-rating');if(inTraining&&training){trainingControls(controls);if(g?.mode!=='finished')return;}
- if(admin&&adminData){button(controls,'Управление',()=>{adminOpen=!adminOpen;render();}).classList.add('lobby-admin');if(adminOpen)renderAdmin(roster);}
- button(controls,'Тренировка',()=>openTraining(controls,false)).classList.add('lobby-training');button(controls,'С ботами на очки',()=>openTraining(controls,true));if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});}).classList.add('roster-edit');const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}controls.append(timer);button(controls,'Начать партию',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}),![3,4].includes(room.seats.length)||room.seats.every(s=>s.bot)||room.seats.some(s=>!s.bot&&!s.online)).classList.add('lobby-start');}
+ const lobby=$('lobby');lobby.dataset.page=menuPage;lobby.querySelector('h1').textContent=({home:'Главное меню',friends:'Игра с друзьями',rated:'Игра с ботами',training:'Тренировка',admin:'Управление игрой'})[menuPage];
+ if(g?.mode==='finished'&&menuPage==='home'){roster.append(node('h2','',g.loser<0?'Ничья · 0 очков':name(room.seats[g.loser],g.loser)+' проиграл: '+g.points[g.loser]+' очков'));if(inTraining&&training)button(roster,'Ещё партия',()=>send({kind:'trainingRematch'}));}
+ if(menuPage!=='home'){button(controls,'← Назад',()=>navigateMenu('home')).classList.add('menu-back');}
+ if(menuPage==='home'){
+ if(!offline)button(controls,'Играть с друзьями',()=>{inTraining=false;room=sharedRoom;navigateMenu('friends');}).classList.add('menu-primary');
+ button(controls,'Играть с ботами',()=>navigateMenu('rated')).classList.add('menu-primary');
+ button(controls,'Тренировка',()=>navigateMenu('training')).classList.add('menu-primary');
+ button(controls,'Рейтинг',()=>{showStats=true;if(stats){const human=stats.profile?.history?.[0],bot=stats.botProfile?.history?.[0];botRating=offline||!!bot&&(!human||bot.date>=human.date);const latest=botRating?bot:human;format=latest?.format??(room.seats.length===4?4:3);}navigateStats(true);}).classList.add('lobby-rating');
+ button(controls,'Настройки',()=>{settings.hidden=false;}).classList.add('menu-settings');
+ if(admin&&adminData&&!offline)button(controls,'Управление игрой',()=>navigateMenu('admin')).classList.add('menu-admin');
+ }else if(menuPage==='rated'||menuPage==='training'){openTraining(controls,menuPage==='rated');}
+ else if(menuPage==='admin'){if(admin&&adminData)renderAdmin(roster);}
+ else if(menuPage==='friends'&&!offline){
+  const members=node('div','lobby-members');room.seats.forEach((s,i)=>{const tile=node('div','lobby-member');tile.append(avatar(s,i),node('strong','',name(s,i)),node('span','member-state'+(s.online||s.bot?' ready':''),s.online||s.bot?'✓ В сети':'Не в сети'));members.append(tile);});for(let i=room.seats.length;i<3;i++){const tile=node(admin?'button':'div','lobby-member vacant');if(admin){tile.type='button';tile.onclick=()=>controls.querySelector('.roster-edit')?.click();}tile.append(node('span','avatar','+'),node('span','','Свободно'));members.append(tile);}if(!offline||g?.mode==='finished')roster.append(members);
+ if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});}).classList.add('roster-edit');const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}timer.value=chosenTimer;timer.onchange=()=>{chosenTimer=timer.value;};controls.append(timer);button(controls,'Начать партию',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}),![3,4].includes(room.seats.length)||room.seats.every(s=>s.bot)||room.seats.some(s=>!s.bot&&!s.online)).classList.add('lobby-start');}
+ }
  return;
  }
+ menuPage='home';showStats=false;
  const opponents=$('opponents'),cards=$('cards'),hand=$('hand'),deck=$('deck'),actions=$('actions');
  for(const el of [opponents,cards,hand,deck,actions,$('trump')])el.replaceChildren();
  $('table').onclick=null;
