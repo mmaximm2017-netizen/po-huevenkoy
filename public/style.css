@@ -306,3 +306,21 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 
 #game[data-phase="two"] #trump{position:absolute;top:8px;left:10px;display:grid;justify-items:center;gap:2px;padding:5px 9px;border:1px solid #d5b66b;border-radius:8px;background:#102d25;color:#f4dfaa;line-height:1.1;z-index:3}
 #trump .trump-label{font-size:11px;font-weight:700}#trump .trump-symbol{font-size:28px;line-height:1;color:#fff9e8;font-weight:800}#trump .red-trump{color:#ff7777}#trump .remaining-cards{font-size:11px;font-weight:700;white-space:nowrap;border-top:1px solid #d5b66566;padding-top:4px}
+
+/* Local liquid-glass treatment: chrome only, never card faces or felt. */
+:root{--glass-fill:linear-gradient(155deg,#d9f4e52b 0%,#b5dfc512 32%,#092a2266 65%,#a7d6b522 100%);--glass-edge:#d6e8c66b;--glass-shadow:inset 0 1px 1px #ffffff66,inset 0 -2px 4px #0005,inset 2px 0 5px #c9f8df24,0 3px 8px #0004}
+#opponents .seat .avatar,.lobby-member .avatar{background-image:var(--glass-fill);border-color:var(--glass-edge);box-shadow:var(--glass-shadow)}
+#opponents .seat .seat-identity{background:var(--glass-fill);border-radius:7px;box-shadow:inset 0 1px 1px #ffffff40,inset 0 -1px 2px #0005}
+#game #opponents .seat.turn:has(.turn-label) .avatar{box-shadow:inset 0 1px 2px #fff9,0 0 0 2px #a8ed55,0 0 14px #8bf13d80}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity{background:linear-gradient(150deg,#e6ffbd,#b4e970 60%,#d4f5a2);box-shadow:inset 0 1px 2px #fff9,0 0 8px #a8ed5560}
+#game[data-phase="two"] #trump{background:var(--glass-fill),#12382c99;border-color:#e1c787aa;box-shadow:var(--glass-shadow)}
+#actions #challenge{background:linear-gradient(155deg,#ffb5a66b 0%,#b74a3d 25%,#76231f 65%,#b9584355 100%),#74231e;border-color:#e3ba79;box-shadow:inset 0 2px 2px #ffdfc580,inset 0 -3px 6px #350d0d99,0 3px 9px #0006;transition:transform .12s ease,filter .12s ease}
+#actions #challenge:not(:disabled):active{transform:scale(.97);filter:brightness(1.15)}
+.accusation-panel,.game-menu-panel,.discard-notice,#notice:not(:empty){background:var(--glass-fill),#102e24e0;border-color:var(--glass-edge);box-shadow:var(--glass-shadow)}
+.discard-notice{border:1px solid var(--glass-edge);border-radius:12px;padding:7px 12px}
+#lobby h1,#roster,#lobby-controls{background:var(--glass-fill),#092d21b8;border-color:#c5d6b54d}
+#lobby-controls button,#lobby-controls select,header button,.game-menu summary,.stats .tabs button,.training-picker,.admin-panel{background:var(--glass-fill),#10372b99;border-color:var(--glass-edge);box-shadow:var(--glass-shadow)}
+#lobby-controls .lobby-start{background:linear-gradient(150deg,#c96d55,#7b2923 60%,#a24d3c);border-color:#e1b45e}
+.stats .tabs button[aria-pressed="true"]{background:linear-gradient(145deg,#f6df9e,#c9a65a);color:#142e23}
+@supports (backdrop-filter:blur(4px)){#game[data-phase="two"] #trump,.accusation-panel,.game-menu-panel,.discard-notice,#lobby-controls button,header button,.game-menu summary{backdrop-filter:blur(5px) saturate(1.2)}}
+@media(prefers-reduced-motion:reduce){#actions #challenge{transition:none}}
