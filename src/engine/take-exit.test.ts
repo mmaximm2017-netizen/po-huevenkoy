@@ -12,11 +12,20 @@ describe('last card taken',()=>{
  expect(t.active).toEqual([1,2,3]);expect(t.threshold).toBe(3);expect(t.turn).toBe(2);
  expect(()=>applyPhaseTwo({...t,turn:0},0,{kind:'take'})).toThrow();
  });
- it('restores provisional owner when take is challenged',()=>{
+ it('does not eliminate a player while another card remains on the table',()=>{
+ const s:PhaseTwo={hands:[[c(6)],[c(7),c(10)],[c(8,'hearts')]],table:[],discarded:[],turn:0,trump:null,active:[0,1,2],threshold:3,pendingDiscard:false,pendingDefeat:null,last:null};
+ const p=applyPhaseTwo(applyPhaseTwo(s,0,{kind:'play',index:0}),1,{kind:'play',index:0});
+ const t=applyPhaseTwo(p,2,{kind:'take'});
+ expect(t.active).toEqual([0,1,2]);expect(t.threshold).toBe(3);expect(t.turn).toBe(0);
+ const u=applyPhaseTwo(t,0,{kind:'take'});
+ expect(u.hands[0]).toEqual([c(7)]);expect(u.turn).toBe(1);expect(u.active).toEqual([0,1,2]);
+ });
+ it('does not restore an exited player on ordinary empty-table accusation',()=>{
  const s:PhaseTwo={hands:[[c(6)],[c(7)],[c(8)],[c(9)]],table:[],discarded:[],turn:0,trump:null,active:[0,1,2,3],threshold:4,pendingDiscard:false,pendingDefeat:null,last:null};
  const t=applyPhaseTwo(applyPhaseTwo(s,0,{kind:'play',index:0}),1,{kind:'take'});
- const p=challengeTwo(t,0);expect(p.penalty.correct).toBe(true);expect(p.penalty.offender).toBe(1);
- if(p.phase===2){expect(p.state.active).toContain(0);expect(p.state.tableOwners).toEqual([]);}
+ expect(()=>challengeTwo(t,0)).toThrow();
+ const p=challengeTwo(t,2);expect(p.penalty.correct).toBe(true);
+ if(p.phase===2)expect(p.state.active).not.toContain(0);
  });
  it('penalizes eight placed from own stack onto jack',()=>{
  const s:PhaseOne={stacks:[[c(8)],[c(11)],[c(7)]],deck:[c(14)],turn:0,held:null,last:null,finalCard:null,finalRecipient:null};
