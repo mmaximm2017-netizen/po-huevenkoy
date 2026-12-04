@@ -72,12 +72,14 @@ function render(){
  const opponents=$('opponents'),cards=$('cards'),hand=$('hand'),deck=$('deck'),actions=$('actions');
  for(const el of [opponents,cards,hand,deck,actions,$('trump')])el.replaceChildren();
  $('table').onclick=null;
+ $('game').querySelector('.pause-overlay')?.remove();
+ for(const el of $('game').children)el.inert=!!g.paused;
  const turn=g.turn===a&&a>=0&&!g.paused;
  hand.classList.remove('hand-fan');
  $('game').dataset.phase=g.mode==='two'||g.mode==='penalty'&&g.phase===2?'two':'one';
  $('game').dataset.count=String(room.seats.length);
  room.seats.forEach((s,i)=>{const el=node('div','seat'+(g.turn===i?' turn':''));el.dataset.target=String(i);el.dataset.position=String((i-(a<0?0:a)+room.seats.length)%room.seats.length);el.append(avatar(s,i));const identity=node('div','seat-identity');identity.append(node('div','name',name(s,i)),node('div','seat-count',String(g.sizes?.[i]??0)));identity.title=name(s,i)+' · '+String(g.sizes?.[i]??0)+' '+cardWord(g.sizes?.[i]??0);el.append(identity);if(g.turn===i&&!g.paused&&g.mode!=='penalty')el.append(node('span','turn-label',i===a?'Ваш ход':'Ходит'));if(g.mode==='one'||g.mode==='penalty'&&g.phase===1){const top=g.tops?.[i];if(top){const b=card(top,()=>{if(g.mode==='one'&&turn){if(g.held){if(i!==a||g.held.source==='deck')one('place',i);}else if(i===a){selected=selected===-1?null:-1;render();}else if(selected===-1)transferOwn(i);}});if(g.mode==='one'&&turn&&i===a&&!g.held){if(selected===-1)b.classList.add('selected');drag(b,target=>transferOwn(Number(target.closest('[data-target]').dataset.target)),target=>{const t=target?.closest('[data-target]');return !!t&&Number(t.dataset.target)!==a&&!!g.tops[Number(t.dataset.target)];});}el.append(b);}else if(i===a&&g.mode==='one'&&g.held&&turn){const slot=node('button','empty-stack','＋');slot.type='button';slot.setAttribute('aria-label','Положить в свою стопку');slot.onclick=()=>one('place',i);el.append(slot);}}if(g.mode==='one'&&turn&&(g.tops?.[i]||i===a))el.onclick=e=>{if(!e.target.closest('button')){if(g.held)one('place',i);else if(selected===-1&&i!==a)transferOwn(i);}};opponents.append(el);});
- $('status').textContent=g.paused?'Партия приостановлена':g.mode==='penalty'?'Штраф':turn?'Ваш ход':g.turn===undefined?'Ожидание':'Ход: '+name(room.seats[g.turn],g.turn);
+ $('status').textContent=g.paused?'':g.mode==='penalty'?'Штраф':turn?'Ваш ход':g.turn===undefined?'Ожидание':'Ход: '+name(room.seats[g.turn],g.turn);
  if(g.mode==='one'){
  if(g.deckCount||g.held?.source==='deck'){const back=card(null,()=>{if(turn&&!g.held&&g.deckCount){selected=null;one('draw');}});back.disabled=!!g.held||!turn||!g.deckCount;back.classList.add('deck-back');if(!g.deckCount)back.classList.add('deck-exhausted');deck.append(back,node('div','',String(g.deckCount)));}
  if(g.held){const b=card(g.held.card);if(turn)drag(b,el=>one('place',Number(el.closest('[data-target]').dataset.target)),el=>{const t=el?.closest('[data-target]');if(!t)return false;const i=Number(t.dataset.target);return i===a?g.held.source==='deck':!!g.tops[i];});if(g.held.source==='own'){b.classList.add('selected');const origin=opponents.querySelector('[data-target="'+g.turn+'"]');origin?.querySelector('.card')?.remove();origin?.append(b);}else cards.append(b);}
@@ -93,8 +95,9 @@ function render(){
  if(g.mode==='penalty'&&g.awaiting.includes(a)){(g.phase===2?sortedHand(g.own,g.trump):g.own.map((c,i)=>({c,i}))).forEach(({c,i})=>appendHandCard(hand,c,card(c,()=>move({kind:'penalty',index:i})),g.phase===2));button(actions,'Не давать карту',()=>move({kind:'penalty',index:null}));}
  if(a>=0&&(g.mode==='one'||g.phaseOneClosing||(g.mode==='two'?g.active?.includes(a)??g.sizes?.[a]>0:g.sizes?.[a]>0))){const canChallenge=g.mode!=='penalty'&&!!g.last&&g.last.actor!==a&&!g.paused;const challenge=button(actions,'Дать по хуёвенькой',()=>move({kind:'challenge'}),!canChallenge);challenge.id='challenge';}
  if(!inTraining&&a>=0&&(g.mode==='one'||g.sizes?.[a]>0))button(actions,'💬',()=>{chatPanel.hidden=!chatPanel.hidden;});else chatPanel.hidden=true;
- if(inTraining){if(training.debug||g.paused)trainingControls(actions);else{const menu=node('details','game-menu');menu.append(node('summary','','⋯'));const panel=node('div','game-menu-panel');trainingControls(panel);menu.append(panel);actions.append(menu);}return;}
- if(g.paused){if(admin)button(actions,'Продолжить',()=>send({kind:'resume'}));if(a>=0||admin)button(actions,'Завершить',()=>send({kind:'terminate'}));}
+ if(g.paused){actions.replaceChildren();chatPanel.hidden=true;renderPause(g,a,admin);return;}
+ if(inTraining){if(training.debug)trainingControls(actions);else{const menu=node('details','game-menu');menu.append(node('summary','','⋯'));const panel=node('div','game-menu-panel');trainingControls(panel);menu.append(panel);actions.append(menu);}return;}
+
 }
 function drag(b,drop,accept){
  b.addEventListener('pointerdown',e=>{
@@ -259,6 +262,20 @@ function openTraining(parent,rated=false){
  const debug=node('input');debug.type='checkbox';const label=node('label','','Отладочный режим ');debug.checked=preferredDebug;debug.onchange=()=>{preferredDebug=debug.checked;};label.append(debug);if(!rated)panel.append(label);
  button(panel,'Начать партию',()=>{const replace=!!training&&training.room.game.mode!=='finished';if(replace&&!confirm('Удалить сохранённую партию?'))return;inTraining=true;send({kind:'trainingStart',count:preferredCount,debug:!rated&&debug.checked,rated,replace});}).classList.add('setup-start');
  parent.append(panel);
+}
+function renderPause(g,a,admin){
+ const overlay=node('div','pause-overlay'),panel=node('div','pause-panel');
+ panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Пауза');
+ panel.append(node('div','pause-symbol','Ⅱ'),node('h2','','Пауза'));
+ if(inTraining||admin)button(panel,'▶  Продолжить игру',()=>send({kind:inTraining?'trainingResume':'resume'})).classList.add('pause-resume');
+ if(inTraining)button(panel,'Сохранить и выйти',()=>{send({kind:'trainingPause'});inTraining=false;room=sharedRoom;render();});
+ if(inTraining||a>=0||admin)button(panel,'Завершить партию',()=>{
+  panel.replaceChildren(node('h2','','Завершить партию?'));
+  button(panel,'Отмена',()=>{overlay.remove();renderPause(g,a,admin);}).classList.add('pause-resume');
+  button(panel,'Завершить',()=>send({kind:inTraining?'trainingEnd':'terminate'})).classList.add('pause-end');
+ }).classList.add('pause-end');
+ overlay.append(panel);$('game').append(overlay);
+ panel.querySelector('button')?.focus({preventScroll:true});
 }
 function trainingControls(parent){
  if(!training)return;
