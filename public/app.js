@@ -244,7 +244,7 @@ function choiceGroup(options,value,onChange,cls=''){
  group.setAttribute('role','group');
  for(const [v,title,subtitle,symbol] of options){
  const b=button(group,'',()=>{onChange(v);for(const child of group.children)child.setAttribute('aria-pressed',String(child.dataset.value===String(v)));});
- b.dataset.value=String(v);b.setAttribute('aria-pressed',String(v===value));
+ b.dataset.value=String(v);b.setAttribute('aria-label',title);b.setAttribute('aria-pressed',String(v===value));
  if(symbol)b.append(node('span','choice-symbol',symbol));
  b.append(node('strong','',title));if(subtitle)b.append(node('span','choice-subtitle',subtitle));
  }
