@@ -36,9 +36,9 @@ describe('bot runtime',()=>{
  const after:Observation={...before,revision:1,deckCount:32,held:{card:{rank:8,suit:'clubs'},source:'deck'},last:{actor:0,suspicion:0}};
  expect(inferSuspicion(before,after)).toBe(1);
  });
- it('can accuse on suspicion or miss an apparent violation',()=>{
+ it('accuses on strong evidence independently of random delay',()=>{
  const o:Observation={phase:2,actor:1,count:3,turn:0,revision:2,own:[{rank:6,suit:'clubs'}],sizes:[1,1,1],table:[],trump:null,pendingDiscard:false,pendingDefeat:null,last:{actor:0,suspicion:1}};
  expect(decide(o,newMemory(3),()=>0)?.action.kind).toBe('challenge');
- expect(decide(o,newMemory(3),()=>0.99)).toBeNull();
+ expect(decide(o,newMemory(3),()=>0.99)?.action.kind).toBe('challenge');
  });
 });
