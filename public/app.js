@@ -64,7 +64,7 @@ function render(){
  else if(menuPage==='admin'){if(admin&&adminData)renderAdmin(roster);}
  else if(menuPage==='friends'&&!offline){
   const members=node('div','lobby-members');room.seats.forEach((s,i)=>{const tile=node('div','lobby-member');tile.append(avatar(s,i),node('strong','',name(s,i)),node('span','member-state'+(s.online||s.bot?' ready':''),s.online||s.bot?'✓ В сети':'Не в сети'));members.append(tile);});for(let i=room.seats.length;i<3;i++){const tile=node(admin?'button':'div','lobby-member vacant');if(admin){tile.type='button';tile.onclick=()=>controls.querySelector('.roster-edit')?.click();}tile.append(node('span','avatar','+'),node('span','','Свободно'));members.append(tile);}if(!offline||g?.mode==='finished')roster.append(members);
- if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});}).classList.add('roster-edit');const timer=node('select');for(const t of [null,30,60,120]){const o=node('option','',t===null?'Без таймера':t+' сек');o.value=String(t);timer.append(o);}timer.value=chosenTimer;timer.onchange=()=>{chosenTimer=timer.value;};controls.append(timer);button(controls,'Начать партию',()=>send({kind:'start',timer:timer.value==='null'?null:Number(timer.value)}),![3,4].includes(room.seats.length)||room.seats.every(s=>s.bot)||room.seats.some(s=>!s.bot&&!s.online)).classList.add('lobby-start');}
+ if(admin){button(controls,'Состав',()=>{const ids=prompt('Telegram ID участников через запятую',room.seats.filter(s=>!s.bot).map(s=>s.id).join(','));if(ids===null)return;const seats=ids.split(',').map(s=>s.trim()).filter(Boolean).map(id=>({id,bot:false}));const n=Number(prompt('Количество ботов (0–3)','0'));if(!Number.isInteger(n)||n<0||n>3)return;for(let i=0;i<n;i++)seats.push({id:'bot-'+i,bot:true});send({kind:'roster',seats});}).classList.add('roster-edit');const timer=node('div','timer-setup');timer.append(node('h3','','Таймер хода'),choiceGroup([['null','Без таймера'],['30','30 сек'],['60','60 сек'],['120','120 сек']],chosenTimer,v=>{chosenTimer=v;},'timer-choices'));controls.append(timer);button(controls,'Начать партию',()=>send({kind:'start',timer:chosenTimer==='null'?null:Number(chosenTimer)}),![3,4].includes(room.seats.length)||room.seats.every(s=>s.bot)||room.seats.some(s=>!s.bot&&!s.online)).classList.add('lobby-start');}
  }
  return;
  }
@@ -237,13 +237,27 @@ chatForm.onsubmit=e=>{e.preventDefault();const text=chatInput.value.trim();if(te
 const reactions=node('div','reactions');for(const text of ['👍','😂','😡','👏','🤔'])button(reactions,text,()=>{send({kind:'reaction',text});chatPanel.hidden=true;});
 chatPanel.append(chatForm,reactions);$('actions').after(chatPanel);
 
+let preferredCount=3,preferredDebug=false;
+try{preferredCount=localStorage.getItem('bot-count')==='4'?4:3;}catch{}
+function choiceGroup(options,value,onChange,cls=''){
+ const group=node('div','choice-group '+cls);
+ group.setAttribute('role','group');
+ for(const [v,title,subtitle,symbol] of options){
+ const b=button(group,'',()=>{onChange(v);for(const child of group.children)child.setAttribute('aria-pressed',String(child.dataset.value===String(v)));});
+ b.dataset.value=String(v);b.setAttribute('aria-pressed',String(v===value));
+ if(symbol)b.append(node('span','choice-symbol',symbol));
+ b.append(node('strong','',title));if(subtitle)b.append(node('span','choice-subtitle',subtitle));
+ }
+ return group;
+}
 function openTraining(parent,rated=false){
  parent.querySelector('.training-picker')?.remove();
  const panel=node('div','training-picker');
  if(training&&training.room.game.mode!=='finished')button(panel,'Продолжить сохранённую',()=>{inTraining=true;room=training.room;send({kind:'trainingResume'});render();});
- const count=node('select');for(const n of [3,4]){const o=node('option','',n===3?'2 бота':'3 бота');o.value=String(n);count.append(o);}
- const debug=node('input');debug.type='checkbox';const label=node('label','','Отладочный режим ');label.append(debug);panel.append(count);if(!rated)panel.append(label);
- button(panel,'Новая партия',()=>{const replace=!!training&&training.room.game.mode!=='finished';if(replace&&!confirm('Удалить сохранённую партию?'))return;inTraining=true;send({kind:'trainingStart',count:Number(count.value),debug:!rated&&debug.checked,rated,replace});});
+ panel.append(node('h2','setup-title',rated?'Игра на рейтинг':'Свободная тренировка'),node('p','setup-caption','Выберите количество соперников'));
+ panel.append(choiceGroup([[3,'2 бота','3 игрока за столом','♟ ♟'],[4,'3 бота','4 игрока за столом','♟ ♟ ♟']],preferredCount,v=>{preferredCount=v;try{localStorage.setItem('bot-count',String(v));}catch{}},'bot-choices'));
+ const debug=node('input');debug.type='checkbox';const label=node('label','','Отладочный режим ');debug.checked=preferredDebug;debug.onchange=()=>{preferredDebug=debug.checked;};label.append(debug);if(!rated)panel.append(label);
+ button(panel,'Начать партию',()=>{const replace=!!training&&training.room.game.mode!=='finished';if(replace&&!confirm('Удалить сохранённую партию?'))return;inTraining=true;send({kind:'trainingStart',count:preferredCount,debug:!rated&&debug.checked,rated,replace});}).classList.add('setup-start');
  parent.append(panel);
 }
 function trainingControls(parent){
