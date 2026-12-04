@@ -17,10 +17,10 @@ describe('phase two',()=>{
 
 describe('exit after discard or last card taken',()=>{
  const four=():PhaseTwo=>({...fixture(),hands:[[{rank:6,suit:'clubs'}],[{rank:7,suit:'clubs'},{rank:10,suit:'hearts'}],[{rank:9,suit:'clubs'}],[{rank:8,suit:'clubs'},{rank:11,suit:'hearts'}]],threshold:4,active:[0,1,2,3]});
- for(const action of [{kind:'play',index:0},{kind:'take'}] as const)it('skips exited player after '+action.kind,()=>{
+ for(const action of [{kind:'play',index:0},{kind:'take'}] as const)it('keeps empty player until table clears after '+action.kind,()=>{
  let s=four();s=applyPhaseTwo(s,0,{kind:'play',index:0});s=applyPhaseTwo(s,1,{kind:'play',index:0});s=applyPhaseTwo(s,2,{kind:'take'});s=applyPhaseTwo(s,3,action);
- expect(s.active).toEqual([1,2,3]);expect(s.turn).toBe(1);expect(s.threshold).toBe(3);expect(s.pendingDefeat).toBeNull();
- expect(s.hands[0]).toHaveLength(0);expect(()=>applyPhaseTwo({...s,turn:0},0,{kind:'take'})).toThrow();
+ expect(s.active).toEqual(action.kind==='play'?[0,1,2,3]:[1,2,3]);expect(s.turn).toBe(action.kind==='play'?0:1);expect(s.threshold).toBe(action.kind==='play'?4:3);expect(s.pendingDefeat).toBeNull();
+ expect(s.hands[0]).toHaveLength(0);if(action.kind==='play')expect(applyPhaseTwo(s,0,{kind:'take'}).hands[0]).toHaveLength(1);else expect(()=>applyPhaseTwo({...s,turn:0},0,{kind:'take'})).toThrow();
  });
  it('eliminates two empty hands at discard commit',()=>{
  let s=four();s.hands[2]=[{rank:8,suit:'clubs'}];s.hands[3][0]={rank:9,suit:'clubs'};
