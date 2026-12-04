@@ -28,15 +28,16 @@ export function challengeOne(previous: PhaseOne, accuser: number): PenaltyState 
  return {phase:1,state:s,penalty:{offender,accuser,accused:last.actor,reason:!last.violation?'Нарушения не было':last.kind==='draw'?'Взял карту из колоды, хотя мог переложить свою':last.kind==='takeOwn'?'Взял свою карту без подходящей стопки':'Положил карту не по правилам',correct:last.violation,awaiting:s.stacks.flatMap((h,i)=>i!==offender&&h.length?[i]:[])}};
 }
 export function challengeTwo(previous: PhaseTwo, accuser: number): PenaltyState {
- const s = structuredClone(previous), last = s.last;
+ const s = structuredClone(previous), last = s.finalTakePrevious??s.last;
  if (!last) throw Error('No challengeable action');
  checkAccuser(accuser,last.actor,s.hands.length);
- if (!activePlayers(s).includes(accuser) && s.exitedOnTake!==accuser) throw Error('Eliminated player');
+ if (!activePlayers(s).includes(accuser)) throw Error('Eliminated player');
  const offender = last.violation ? last.actor : accuser;
- if(s.exitedOnTake!==undefined){s.active=[...activePlayers(s),s.exitedOnTake].sort((a,b)=>a-b);delete s.exitedOnTake;}
+ if(s.finalTakePrevious&&last.violation){const hand=s.hands[accuser];const index=hand.findIndex(c=>c.rank===last.card.rank&&c.suit===last.card.suit);if(index>=0)s.hands[offender].push(...hand.splice(index,1));s.active=[...new Set([...activePlayers(s),offender])];}
+ delete s.finalTakePrevious;delete s.exitedOnTake;
  s.hands[offender].push(...s.table);
  s.table = []; s.tableOwners=[]; s.pendingDiscard = false; s.pendingDefeat = null; s.pendingDraw=false; s.last = null;
- return {phase:2,state:s,penalty:{offender,accuser,accused:last.actor,reason:!last.violation?'Нарушения не было':last.kind==='take'?'Взял нижнюю карту, хотя мог побить верхнюю':'Не побил верхнюю карту по правилам',correct:last.violation,awaiting:s.hands.flatMap((h,i)=>i!==offender&&h.length?[i]:[])}};
+ return {phase:2,state:s,penalty:{offender,accuser,accused:last.actor,reason:!last.violation?'Нарушения не было':last.kind==='take'?'Взял нижнюю карту, хотя мог побить верхнюю':'Не побил верхнюю карту по правилам',correct:last.violation,awaiting:s.hands.flatMap((h,i)=>i!==offender&&h.length&&activePlayers(s).includes(i)?[i]:[])}};
 }
 export function respondPenalty(previous: PenaltyState, actor: number, index: number | null): PenaltyState {
  const p = structuredClone(previous);
