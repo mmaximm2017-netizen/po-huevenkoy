@@ -8,3 +8,5 @@ Ronaldo — Дмитрий Садовников, CC BY-SA 3.0
 https://commons.wikimedia.org/wiki/File:Ronaldo_Nazário.jpg
 https://creativecommons.org/licenses/by-sa/3.0/
 Photos displayed with circular CSS cropping. No endorsement implied.
+
+Offline portrait assets bundled in version 0.20.
