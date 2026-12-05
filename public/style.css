@@ -384,7 +384,7 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 #game #opponents .seat.turn:has(.turn-label) .seat-count:before{border-color:#e5c27b}
 #game #opponents .seat.exited{opacity:.55}
 #game #opponents .seat.exited .seat-count:before{content:'✓';width:auto;height:auto;border:0;box-shadow:none;color:#d5c294}
-#game:has(.turn-label) #status{visibility:hidden}
+#game:has(.turn-label) #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);visibility:hidden}
 @keyframes gold-turn{50%{box-shadow:0 0 0 2px #e5c27b,0 0 18px #d5b66b90}}
 @media(orientation:landscape) and (max-height:500px){#game #opponents .seat .avatar{width:30px;height:30px}#game #opponents .seat .seat-identity{padding:2px 4px}}
 @media(prefers-reduced-motion:reduce){#game #opponents .seat .avatar{animation:none!important}}
