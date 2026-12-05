@@ -399,3 +399,10 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 #game #opponents .seat.turn:has(.turn-label) .seat-identity :is(.name,.seat-count){color:#e5ffc5}
 #game #opponents .seat.turn:has(.turn-label) .seat-count:before{border-color:#b3ed67}
 @media(orientation:landscape) and (max-height:500px){#game #opponents .seat .seat-identity{padding:3px;gap:2px;min-width:62px}#game #opponents .seat .seat-identity .avatar{width:32px;height:32px}#game #opponents .seat .seat-identity .name{font-size:10px}}
+
+@media(orientation:portrait) and (max-height:680px){
+ #game[data-count="4"] #opponents .seat .seat-identity{padding:2px 3px;gap:1px;border-radius:12px}
+ #game[data-count="4"] #opponents .seat .seat-identity .avatar{width:32px;height:32px}
+ #game[data-count="4"] #opponents .seat .seat-identity .name{font-size:10px;line-height:1.05}
+ #game[data-count="4"] #opponents .seat .seat-identity .seat-count{font-size:10px;line-height:1}
+}
