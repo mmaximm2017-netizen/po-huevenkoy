@@ -388,3 +388,14 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 @keyframes gold-turn{50%{box-shadow:0 0 0 2px #e5c27b,0 0 18px #d5b66b90}}
 @media(orientation:landscape) and (max-height:500px){#game #opponents .seat .avatar{width:30px;height:30px}#game #opponents .seat .seat-identity{padding:2px 4px}}
 @media(prefers-reduced-motion:reduce){#game #opponents .seat .avatar{animation:none!important}}
+
+/* Unified player glass station */
+#game #opponents .seat .seat-identity{flex-direction:column;gap:3px;padding:5px 3px;width:max-content;min-width:72px;max-width:100%;border-radius:16px;background:linear-gradient(150deg,#ffffff18,#ffffff06 65%,#0002);border:1px solid #d5c9a440;box-shadow:inset 0 1px 2px #ffffff30,0 3px 8px #0002}
+#game #opponents .seat .seat-identity .avatar{width:50px;height:50px;margin:0;border:1px solid #d5c9a480;box-shadow:0 2px 6px #0005}
+#game #opponents .seat .seat-identity .name{font-size:11px;line-height:1.2;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;padding:0;text-align:center;max-width:100%}
+#game #opponents .seat .seat-identity .seat-count{font-size:12px;line-height:1.1}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity{background:linear-gradient(150deg,#b7ed9c26,#174b35);border-color:#b3ed67;box-shadow:0 0 0 1px #b3ed67,0 0 14px #8bf13d55;outline:none}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity .avatar{border-color:#d5ff86;box-shadow:0 0 8px #8bf13d80;animation:none}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity :is(.name,.seat-count){color:#e5ffc5}
+#game #opponents .seat.turn:has(.turn-label) .seat-count:before{border-color:#b3ed67}
+@media(orientation:landscape) and (max-height:500px){#game #opponents .seat .seat-identity{padding:3px;gap:2px;min-width:62px}#game #opponents .seat .seat-identity .avatar{width:32px;height:32px}#game #opponents .seat .seat-identity .name{font-size:10px}}
