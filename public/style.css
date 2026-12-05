@@ -413,3 +413,9 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
  #game[data-count="4"] #opponents .seat .seat-identity .name{font-size:10px;overflow-wrap:anywhere}
  #game[data-count="4"] #opponents .seat .seat-identity .seat-count{justify-self:center}
 }
+
+#game #opponents .seat.turn:has(.turn-label) .seat-identity{border-radius:16px;border:1px solid #b3ed67;box-shadow:0 0 9px #8bf13d55;outline:none}
+@media(orientation:portrait) and (min-height:681px){
+ #game[data-phase][data-count] #opponents .seat .seat-identity{padding:3px 4px;gap:2px}
+ #game[data-phase][data-count] #opponents .seat .seat-identity .avatar{width:42px;height:42px;min-width:42px;min-height:42px;max-width:none;max-height:none;object-position:center}
+}
