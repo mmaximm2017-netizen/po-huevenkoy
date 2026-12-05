@@ -406,3 +406,10 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
  #game[data-count="4"] #opponents .seat .seat-identity .name{font-size:10px;line-height:1.05}
  #game[data-count="4"] #opponents .seat .seat-identity .seat-count{font-size:10px;line-height:1}
 }
+
+@media(orientation:portrait) and (max-height:680px){
+ #game[data-count="4"] #opponents .seat .seat-identity{display:grid;grid-template-columns:28px minmax(0,1fr);grid-template-rows:auto auto;column-gap:3px;min-width:0;width:100%;padding:3px}
+ #game[data-count="4"] #opponents .seat .seat-identity .avatar{grid-row:1 / 3;width:28px;height:28px}
+ #game[data-count="4"] #opponents .seat .seat-identity .name{font-size:10px;overflow-wrap:anywhere}
+ #game[data-count="4"] #opponents .seat .seat-identity .seat-count{justify-self:center}
+}
