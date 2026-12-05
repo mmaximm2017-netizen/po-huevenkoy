@@ -419,3 +419,19 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
  #game[data-phase][data-count] #opponents .seat .seat-identity{padding:3px 4px;gap:2px}
  #game[data-phase][data-count] #opponents .seat .seat-identity .avatar{width:42px;height:42px;min-width:42px;min-height:42px;max-width:none;max-height:none;object-position:center}
 }
+
+
+/* Compact identity panels; keep card geometry unchanged. */
+#game #opponents .seat .seat-identity{padding:2px 4px;gap:0}
+#game #opponents .seat .seat-identity .name{line-height:1.05}
+#game #opponents .seat .seat-identity .seat-count{line-height:1;gap:3px}
+#game #opponents .seat:not(.exited) .seat-identity .seat-count:before{width:6px;height:8px;box-shadow:-2px 2px 0 -1px #d5c9a4}
+#game[data-phase][data-count] #opponents .seat .seat-identity img.avatar{object-position:center top}
+#game #opponents .seat .seat-identity .avatar:not(img){font-size:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='17' r='8' fill='%23d5c9a4'/%3E%3Cpath d='M8 44v-4a16 16 0 0 1 32 0v4' fill='%23d5c9a4'/%3E%3C/svg%3E"),var(--glass-fill);background-size:cover;background-position:center}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity{background:linear-gradient(150deg,#d5b66b26,#174b35);border-color:#d5b66b;box-shadow:0 0 9px #d5b66b55;outline:none}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity .avatar{border-color:#e5c27b;box-shadow:0 0 6px #d5b66b60;animation:none}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity :is(.name,.seat-count){color:#f5e4bd}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity .seat-count:before{border-color:#e5c27b}
+@media(orientation:portrait) and (min-height:681px){
+ #game[data-phase][data-count] #opponents .seat .seat-identity{padding:1px 4px;gap:0}
+}
