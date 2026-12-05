@@ -14,7 +14,9 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await expect(page.locator('#game')).toBeVisible();
  await expect(page.locator('#hand .card')).toHaveCount(3);
  await expect(page.locator('#status')).toHaveText('Ваш ход');
- await expect(page.locator('#status')).toBeVisible();
+ await expect(page.locator('#status')).toBeHidden();
+ await expect(page.locator('#opponents .seat.turn[data-position="0"] .avatar')).toBeVisible();
+ await expect(page.locator('#opponents .seat.turn[data-position="0"] .seat-identity')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  const seats=await page.locator('#opponents .seat').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}));
  expect(seats[0].y).toBeGreaterThan(seats[1].y);expect(seats[0].y).toBeGreaterThan(seats[2].y);expect(seats[1].x).toBeLessThan(seats[0].x);expect(seats[2].x).toBeGreaterThan(seats[0].x);
