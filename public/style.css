@@ -374,3 +374,17 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 .pause-panel .pause-resume{background:linear-gradient(145deg,#426d50,#285a43);border-color:#a6bda1;font-weight:700}
 .pause-panel .pause-end{color:#f0a59a;background:transparent;border-color:transparent}
 @media(orientation:landscape) and (max-height:500px){.pause-panel{padding:10px 18px;gap:5px}.pause-panel h2{font-size:18px;margin:0}.pause-symbol{font-size:22px}.pause-panel button{min-height:36px}}
+
+/* Player stations: restrained gold, glass identity and larger portraits. */
+#game #opponents .seat .avatar{width:clamp(36px,10.5vw,56px);height:clamp(36px,10.5vw,56px);flex-shrink:0;border:2px solid #c8ab7290;object-fit:cover;object-position:center 30%}
+#game #opponents .seat .seat-identity{padding:4px 7px;gap:6px;border:1px solid #d5c9a440;border-radius:12px;background:var(--glass-fill),#143b2c;max-width:100%;color:#f2eee3}
+#game #opponents .seat.turn:has(.turn-label) .avatar{border-color:#e5c27b;box-shadow:0 0 0 2px #c8ab72,0 0 12px #d5b66b70;animation:gold-turn 2.4s ease-in-out infinite}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity{background:linear-gradient(145deg,#c8ab723d,#173b2c);outline:none;border-color:#d5b66b;box-shadow:inset 0 1px 2px #fff3}
+#game #opponents .seat.turn:has(.turn-label) .seat-identity :is(.name,.seat-count){color:#f5e4bd}
+#game #opponents .seat.turn:has(.turn-label) .seat-count:before{border-color:#e5c27b}
+#game #opponents .seat.exited{opacity:.55}
+#game #opponents .seat.exited .seat-count:before{content:'✓';width:auto;height:auto;border:0;box-shadow:none;color:#d5c294}
+#game:has(.turn-label) #status{visibility:hidden}
+@keyframes gold-turn{50%{box-shadow:0 0 0 2px #e5c27b,0 0 18px #d5b66b90}}
+@media(orientation:landscape) and (max-height:500px){#game #opponents .seat .avatar{width:30px;height:30px}#game #opponents .seat .seat-identity{padding:2px 4px}}
+@media(prefers-reduced-motion:reduce){#game #opponents .seat .avatar{animation:none!important}}
