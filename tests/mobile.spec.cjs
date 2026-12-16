@@ -36,10 +36,10 @@ for(const viewport of [{width:393,height:740},{width:740,height:393}]){
  await page.mouse.up();
  expect(await page.evaluate(()=>window.sent.at(-1))).toMatchObject({kind:'move',revision:1,action:{kind:'two',action:{kind:'play',index:0}}});
  await page.evaluate(()=>{const state={type:'state',room:{actor:0,creator:'1',seats:[{id:'1',online:true},{id:'2',online:true},{id:'3',online:true}],deadline:null,game:{mode:'two',revision:2,turn:0,paused:false,sizes:[3,1,2],own:[{rank:6,suit:'clubs'},{rank:9,suit:'hearts'},{rank:14,suit:'spades'}],table:[{rank:7,suit:'hearts'},{rank:8,suit:'hearts'}],trump:'hearts',pendingDiscard:false,pendingDefeat:null,last:{actor:1,kind:'play',card:{rank:8,suit:'hearts'}}}}};window.mockSocket.onmessage({data:JSON.stringify(state)});});
- await expect(page.locator('body > .card')).toHaveCount(1);
+ await expect(page.locator('body > .table-flight')).toHaveCount(1);
  await expect(page.locator('#cards .card')).toHaveCount(1);
  await expect(page.locator('#cards .card')).toHaveCount(2);
- await expect(page.locator('body > .card')).toHaveCount(0,{timeout:3000});
+ await expect(page.locator('body > .table-flight')).toHaveCount(0,{timeout:3000});
  expect(errors).toEqual([]);
  });
 }
@@ -91,8 +91,8 @@ test('accusation verdict and final gift animation',async({page})=>{
  await expect(page.locator('.accusation-arrow')).toHaveCount(1);
  await expect(page.locator('.accusation-panel')).toHaveCount(0,{timeout:5000});
  await page.evaluate(()=>window.pushGame({mode:'one',revision:3,turn:2,sizes:[1,3,0],tops:[{rank:6,suit:'clubs'},{rank:7,suit:'clubs'},null],deckCount:20,held:null,publicGift:{actor:2,offender:1,card:{rank:8,suit:'clubs'},revision:3}}));
- await expect(page.locator('body > .card')).toHaveCount(1);
- await expect(page.locator('body > .card')).toHaveCount(0);
+ await expect(page.locator('body > .table-flight')).toHaveCount(1);
+ await expect(page.locator('body > .table-flight')).toHaveCount(0);
  await expect(page.locator('#status')).toHaveText('Ход: Роналдиньо');
 });
 
@@ -113,3 +113,36 @@ for(const viewport of [{width:360,height:640},{width:393,height:740}]){
  expect(widths).toHaveLength(4);for(const width of widths)expect(width).toBeGreaterThanOrEqual(viewport.width*0.17);
  });
 }
+
+test('opening deal, two-sided draw and motion preference',async({page})=>{
+ await page.setViewportSize({width:393,height:740});
+ await page.route('https://telegram.org/**',r=>r.fulfill({body:'',contentType:'application/javascript'}));
+ await page.addInitScript(()=>{
+  window.Telegram={WebApp:{initData:'test',initDataUnsafe:{user:{id:1}},ready(){},expand(){}}};
+  window.WebSocket=class{static OPEN=1;readyState=1;constructor(){window.mockSocket=this;}send(){}};
+ });
+ await page.goto('http://127.0.0.1:8080');
+ await page.waitForFunction(()=>window.mockSocket?.onmessage);
+ await page.evaluate(()=>{
+  const seats=[{id:'1',online:true},{id:'2',bot:true},{id:'3',bot:true},{id:'4',bot:true}];
+  window.pushGame=game=>window.mockSocket.onmessage({data:JSON.stringify({type:'state',room:{actor:0,creator:'1',seats,game}})});
+  window.startState={mode:'one',revision:0,turn:0,paused:false,sizes:[1,1,1,1],tops:[6,7,8,9].map(rank=>({rank,suit:'clubs'})),deckCount:32,held:null,last:null,finalRecipient:null};
+  window.pushGame(null);window.pushGame(window.startState);
+ });
+ const flights=page.locator('body > .table-flight');
+ await expect(flights).toHaveCount(4);
+ await expect(flights).toHaveCount(0);
+ await expect(page.locator('#opponents .card:visible')).toHaveCount(4);
+ await page.evaluate(()=>{
+  const card={rank:12,suit:'hearts'};
+  window.pushGame({...window.startState,revision:1,held:{card,source:'deck'},deckCount:31,last:{kind:'draw',actor:0,card}});
+ });
+ await expect(page.locator('.table-flight > .card.back')).toHaveCount(1);
+ await expect(page.locator('#cards .original-face')).toHaveCount(1);
+ await expect(flights).toHaveCount(0);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.evaluate(()=>window.pushGame({...window.startState,revision:2,last:{kind:'place',actor:0,target:0,card:{rank:12,suit:'hearts'}}}));
+ await expect(page.locator('#cards .original-face')).toHaveCount(0);
+ await expect(flights).toHaveCount(0);
+ await expect(page.locator('#game.animating')).toHaveCount(0);
+});
