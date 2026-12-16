@@ -26,7 +26,7 @@ function connect(){
  if(m.type==='chat'){if(inTraining)return;showMessage(m.actor,m.text);return;}
  if(m.type==='error'){pendingOwnTarget=null;$('notice').textContent='Действие отклонено';return;}
  if(m.room){retry=1000;$('connection').textContent=offline?'Офлайн':'В сети';$('notice').textContent='';const previous=room;sharedRoom=m.room;if(Object.hasOwn(m,'training'))training=m.training;if(!training)inTraining=false;room=inTraining&&training?training.room:sharedRoom;if(previous?.game?.revision!==room?.game?.revision||previous?.game?.mode!==room?.game?.mode)selected=null;if(Object.hasOwn(m,'admin'))adminData=m.admin;if(m.notificationPreferences)for(const [k,v] of Object.entries(m.notificationPreferences)){if(notificationInputs[k])notificationInputs[k].checked=v;}
- if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;await animateAction(previous,room);render();await showAccusation(previous,room);feedback(previous,room);if(pendingOwnTarget!==null){const target=pendingOwnTarget;pendingOwnTarget=null;if(room.game?.mode==='one'&&room.game.turn===room.actor&&room.game.held?.source==='own'&&room.game.tops[target])one('place',target);}}
+ if(m.names)names=m.names;if(m.photos)photos=m.photos;if(m.ratings)stats=m;await animateAction(previous,room);render();await openCards(previous,room);await showAccusation(previous,room);feedback(previous,room);if(pendingOwnTarget!==null){const target=pendingOwnTarget;pendingOwnTarget=null;if(room.game?.mode==='one'&&room.game.turn===room.actor&&room.game.held?.source==='own'&&room.game.tops[target])one('place',target);}}
  }).catch(()=>{animating=false;render();});};
  socket.onclose=e=>{$('connection').textContent='Нет связи';if(e.code===1008){$('notice').textContent='Доступ закрыт. Откройте игру заново.';return;}setTimeout(connect,retry);retry=Math.min(retry*2,15000);};
 }
@@ -81,7 +81,7 @@ function render(){
  room.seats.forEach((s,i)=>{const el=node('div','seat'+(g.turn===i?' turn':''));if(g.mode==='two'&&Array.isArray(g.active)&&!g.active.includes(i))el.classList.add('exited');el.dataset.target=String(i);el.dataset.position=String((i-(a<0?0:a)+room.seats.length)%room.seats.length);const identity=node('div','seat-identity');identity.append(avatar(s,i),node('div','name',name(s,i)),node('div','seat-count',String(g.sizes?.[i]??0)));identity.title=name(s,i)+' · '+String(g.sizes?.[i]??0)+' '+cardWord(g.sizes?.[i]??0);el.append(identity);if(g.turn===i&&!g.paused&&g.mode!=='penalty')el.append(node('span','turn-label',i===a?'Ваш ход':'Ходит'));if(g.mode==='one'||g.mode==='penalty'&&g.phase===1){const top=g.tops?.[i];if(top){const b=card(top,()=>{if(g.mode==='one'&&turn){if(g.held){if(i!==a||g.held.source==='deck')one('place',i);}else if(i===a){selected=selected===-1?null:-1;render();}else if(selected===-1)transferOwn(i);}});if(g.mode==='one'&&turn&&i===a&&!g.held){if(selected===-1)b.classList.add('selected');drag(b,target=>transferOwn(Number(target.closest('[data-target]').dataset.target)),target=>{const t=target?.closest('[data-target]');return !!t&&Number(t.dataset.target)!==a&&!!g.tops[Number(t.dataset.target)];});}el.append(b);}else if(i===a&&g.mode==='one'&&g.held&&turn){const slot=node('button','empty-stack','＋');slot.type='button';slot.setAttribute('aria-label','Положить в свою стопку');slot.onclick=()=>one('place',i);el.append(slot);}}if(g.mode==='one'&&turn&&(g.tops?.[i]||i===a))el.onclick=e=>{if(!e.target.closest('button')){if(g.held)one('place',i);else if(selected===-1&&i!==a)transferOwn(i);}};opponents.append(el);});
  $('status').textContent=g.paused?'':g.mode==='penalty'?'Штраф':turn?'Ваш ход':g.turn===undefined?'Ожидание':'Ход: '+name(room.seats[g.turn],g.turn);
  if(g.mode==='one'){
- if(g.deckCount||g.held?.source==='deck'){const back=card(null,()=>{if(turn&&!g.held&&g.deckCount){selected=null;one('draw');}});back.disabled=!!g.held||!turn||!g.deckCount;back.classList.add('deck-back');if(!g.deckCount)back.classList.add('deck-exhausted');deck.append(back,node('div','',String(g.deckCount)));}
+ if(g.deckCount||g.held?.source==='deck'){const back=card(null,()=>{if(turn&&!g.held&&g.deckCount){selected=null;one('draw');}});back.disabled=!!g.held||!turn||!g.deckCount;back.classList.add('deck-back');back.style.setProperty('--deck-count',String(g.deckCount));if(!g.deckCount)back.classList.add('deck-exhausted');deck.append(back,node('div','',String(g.deckCount)));}
  if(g.held){const b=card(g.held.card);if(turn)drag(b,el=>one('place',Number(el.closest('[data-target]').dataset.target)),el=>{const t=el?.closest('[data-target]');if(!t)return false;const i=Number(t.dataset.target);return i===a?g.held.source==='deck':!!g.tops[i];});if(g.held.source==='own'){b.classList.add('selected');const origin=opponents.querySelector('[data-target="'+g.turn+'"]');origin?.querySelector('.card')?.remove();origin?.append(b);}else cards.append(b);}
  if(g.finalRecipient!==null&&a>=0&&g.sizes[a]>0)button(actions,g.pendingDraw||g.sizes.every(n=>n===0)?'Подтвердить ничью':'Признать поражение',()=>move({kind:'confirm'}));
  }
@@ -137,36 +137,108 @@ function animationRect(el,fallback){
  }
  return null;
 }
+const seatAt=i=>$('opponents').querySelector('[data-target="'+i+'"]');
+const pileAt=i=>seatAt(i)?.querySelector('.card');
+const handCard=(g,c)=>$('hand').querySelector('[data-hand-index="'+g.own?.findIndex(x=>x.rank===c.rank&&x.suit===c.suit)+'"]');
+const motionEnabled=()=>!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tilt=el=>parseFloat(el&&getComputedStyle(el).rotate)||0;
+async function withCards(run){
+ animating=true;$('game').classList.add('animating');
+ const cleanup=[];
+ try{await run(cleanup);}
+ finally{for(const restore of cleanup)restore();animating=false;$('game').classList.remove('animating');}
+}
+function conceal(el,cleanup){
+ if(!el)return;
+ const old=el.style.visibility;
+ el.style.visibility='hidden';cleanup.push(()=>el.style.visibility=old);
+}
+// Keep both faces on one moving plane. Only the back is visible before the flip.
+function slide(c,a,b,cleanup,{flip=false,delay=0,duration=410,start=0,end=0,width}={}){
+ const x=a.left+a.width/2,y=a.top+a.height/2,dx=b.left+b.width/2-x,dy=b.top+b.height/2-y;
+ const ghost=node('div','table-flight');
+ ghost.inert=true;ghost.setAttribute('aria-hidden','true');
+ Object.assign(ghost.style,{left:x+'px',top:y+'px',width:width+'px'});
+ ghost.append(card(c));if(flip)ghost.append(card(null));
+ document.body.append(ghost);cleanup.push(()=>ghost.remove());
+ const frame=(k,h,z,turn,scale)=>({transform:'translate(-50%,-50%) translate('+dx*k+'px,'+(dy*k-h)+'px) perspective(700px) rotate('+z+'deg) rotateY('+turn+'deg) scale('+scale+')'});
+ const lift=Math.min(24,Math.hypot(dx,dy)*.14,y*.15);
+ const done=ghost.animate([frame(0,0,start,flip?180:0,1),
+  frame(.47,lift,dx<0?-7:7,flip?90:0,1.08),frame(1,0,end,0,1)],
+  {duration,delay,fill:'both',easing:'cubic-bezier(.36,.1,.25,1)'}).finished;
+ return {ghost,done};
+}
+async function sweep(cards,b){
+ cardNoise('sweep');
+ await Promise.all(cards.map((el,i)=>{
+  const r=el.getBoundingClientRect(),dx=b.left+b.width/2-r.left-r.width/2,dy=b.top+b.height/2-r.top-r.height/2;
+  const stack='translate('+dx+'px,'+dy+'px)';
+  return el.animate([{transform:'none'},{transform:stack,offset:.46,opacity:1},
+   {transform:stack+' translate(32vw,-8vh) rotate(14deg) scale(.76)',opacity:0}],
+   {duration:420,delay:i*16,fill:'forwards',easing:'ease-in-out'}).finished;
+ }));
+}
 async function animateAction(previous,next){
  const g=next?.game,p=previous?.game;
- if(g&&p&&g.revision===p.revision+1&&g.publicGift?.revision===g.revision){
- const gift=g.publicGift;
- const from=document.querySelector('[data-target="'+gift.actor+'"]'),to=document.querySelector('[data-target="'+gift.offender+'"]');
- if(from&&to&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=animationRect(from),b=animationRect(to);if(!a||!b)return;const ghost=card(gift.card);Object.assign(ghost.style,{position:'fixed',margin:'0',left:a.left+a.width/2+'px',top:a.top+a.height/2+'px',pointerEvents:'none',zIndex:999});document.body.append(ghost);animating=true;try{await ghost.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px))'}],{duration:620,fill:'forwards'}).finished;}finally{ghost.remove();animating=false;}}
- return;
- }
- if(!g||!p||g.revision!==p.revision+1||!g.last||g.mode==='penalty'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const last=g.last;if(last.kind==='takeOwn')return;
- const seat=i=>document.querySelector('[data-target="'+i+'"]');
- const center=$('cards'),origin=seat(last.actor);
- const source=last.kind==='draw'?($('deck').querySelector('.card')||$('deck')):last.kind==='take'?(center.querySelector('.card')||center):last.kind==='place'?(p.held?.source==='own'?(origin?.querySelector('.card')||origin):(center.querySelector('.card')||center)):last.kind==='play'&&last.actor===previous.actor?([...$('hand').querySelectorAll('.card')].find((el,i)=>p.own?.[Number(el.dataset.handIndex)]?.rank===last.card?.rank&&p.own?.[Number(el.dataset.handIndex)]?.suit===last.card?.suit)||origin):(origin?.querySelector('.card')||origin);
- const destination=last.kind==='place'?seat(last.target):last.kind==='take'?seat(last.actor):center;
- const target=last.kind==='place'?(destination?.querySelector('.card')||destination):destination;
- if(!source||!target||!last.card)return;
- if(last.kind==='place'&&!p.held)return;
- const a=animationRect(source,origin),b=animationRect(target,last.kind==='place'||last.kind==='take'?destination:$('table'));if(!a||!b)return;
- const ghost=card(last.card);
- const sourceCard=source.matches('.card')?source:null;
- const oldVisibility=sourceCard?.style.visibility;
- if(sourceCard&&last.kind!=='draw')sourceCard.style.visibility='hidden';
- animating=true;$('game').classList.add('animating');
- document.querySelectorAll('#opponents .seat').forEach(el=>el.classList.toggle('turn',Number(el.dataset.target)===last.actor));
- Object.assign(ghost.style,{position:'fixed',margin:'0',left:a.left+a.width/2+'px',top:a.top+a.height/2+'px',transform:'translate(-50%,-50%)',pointerEvents:'none',zIndex:999});
- document.body.append(ghost);
- try{
- await ghost.animate([{transform:'translate(-50%,-50%) '+(last.kind==='draw'?'rotateY(85deg)':'scale(1)')},{transform:'translate(calc(-50% + '+(b.left+b.width/2-a.left-a.width/2)+'px),calc(-50% + '+(b.top+b.height/2-a.top-a.height/2)+'px)) scale(1)'}],{duration:620,easing:'cubic-bezier(.25,.55,.35,1)',fill:'forwards'}).finished;
- if(g.pendingDiscard&&!p.pendingDiscard){await Promise.all([...center.querySelectorAll('.card'),ghost].map(el=>{const rect=el.getBoundingClientRect();return el.animate([{translate:'0px 0px',opacity:1},{translate:(b.left+b.width/2-rect.left-rect.width/2)+'px '+(b.top+b.height/2-rect.top-rect.height/2)+'px',opacity:0}],{duration:320,fill:'forwards'}).finished;}));}
- }finally{if(sourceCard)sourceCard.style.visibility=oldVisibility;ghost.remove();animating=false;$('game').classList.remove('animating');}
+ if(!g||!p||g.revision!==p.revision+1||g.paused||p.paused)return;
+ const gift=g.publicGift?.revision===g.revision?g.publicGift:null;
+ const taking=p.mode==='two'&&g.mode==='two'&&!p.pendingDiscard&&p.table.length===g.table.length+1&&
+  g.sizes[p.turn]===p.sizes[p.turn]+1&&(g.last?.kind==='take'||(g.pendingDefeat===p.turn&&!g.table.length&&g.last?.kind==='play'));
+ const last=gift?{kind:'gift',actor:gift.actor,target:gift.offender,card:gift.card}:
+  taking?{kind:'take',actor:p.turn,card:p.table[0]}:g.last;
+ if(!last?.card||(!gift&&(g.mode==='penalty'||p.mode==='penalty'||g.mode==='finished')))return;
+ const {actor,kind}=last;
+ if(kind==='takeOwn'||(kind==='place'&&!p.held))return;
+ const center=$('cards'),origin=seatAt(actor),top=center.querySelector('.card');
+ const source=kind==='draw'?$('deck').querySelector('.card'):kind==='take'?top:
+  kind==='place'?(p.held.source==='own'?pileAt(actor):top):
+  kind==='play'&&actor===previous.actor?handCard(p,last.card):origin;
+ const destination=kind==='place'||kind==='gift'?seatAt(last.target):kind==='take'?(actor===previous.actor&&animationRect($('hand'))?$('hand'):origin):center;
+ const target=kind==='place'?pileAt(last.target)||destination:destination;
+ const a=animationRect(source,origin),b=animationRect(target,kind==='take'||kind==='place'?destination:$('table'));
+ cardNoise(kind);
+ if(!a||!b||!motionEnabled())return;
+ await withCards(async cleanup=>{
+  if(source?.matches('.card')&&kind!=='draw')conceal(source,cleanup);
+  const oldCards=[...center.querySelectorAll('.card')];
+  const width=(pileAt(last.target)||top||source?.closest('.card'))?.offsetWidth||Math.min(innerWidth*.19,96);
+  const landing=kind==='play'&&!p.pendingDiscard&&oldCards.length?
+    {left:b.left+b.width-width*.14,top:b.top,width:0,height:b.height}:b;
+  const flight=slide(last.card,a,landing,cleanup,{width,flip:kind==='draw',start:tilt(source),
+   end:kind==='draw'?-2.4:kind==='play'?[-2.4,1.65,-1.1,2.2,-1.7,.8][oldCards.length%6]:0});
+  await flight.done;
+  if(g.pendingDiscard&&!p.pendingDiscard){
+   // Move the face itself during collection, keeping its parent at the landing point.
+   await sweep([...oldCards,flight.ghost.firstElementChild],b);
+  }
+ });
+}
+async function openCards(previous,next){
+ const p=previous?.game,g=next?.game;
+ if(!previous||!g||g.paused)return;
+ const deal=g.mode==='one'&&g.revision===0&&!g.last&&!g.held&&g.sizes.every(n=>n===1)&&(!p||p.mode==='finished');
+ const reveal=g.mode==='two'&&(p?.mode==='one'||(p?.mode==='penalty'&&p.phase===1))&&g.revision===p.revision+1;
+ if(!deal&&!reveal)return;
+ const pack=$('deck').querySelector('.card');
+ const origin=deal?animationRect(pack):animationRect(seatAt(next.actor),$('table'));
+ if(!origin)return;
+ cardNoise(deal?'shuffle':'sweep');
+ if(!motionEnabled())return;
+ await withCards(async cleanup=>{
+  const targets=deal?g.tops.map((c,i)=>[c,pileAt(i)]):
+   [...$('hand').querySelectorAll('[data-hand-index]')].map(el=>[g.own[Number(el.dataset.handIndex)],el]);
+  const flights=[];
+  if(deal)flights.push(pack.animate([{transform:'none'},{transform:'translateX(-11%) rotate(-5deg)'},{transform:'translateX(7%) rotate(3deg)'},{transform:'none'}],{duration:280}).finished);
+  targets.forEach(([c,el],i)=>{
+   const b=animationRect(el);if(!b||!c)return;
+   conceal(el,cleanup);
+   const delay=deal?280+i*105:i* Math.min(42,340/targets.length);
+   const {ghost,done}=slide(c,origin,b,cleanup,{width:el.offsetWidth,flip:deal,duration:deal?400:320,delay,end:tilt(el)});
+   if(deal)ghost.animate([{opacity:0},{opacity:1}],{duration:35,delay,fill:'backwards'});
+   flights.push(done.then(()=>{ghost.remove();el.style.visibility='';}));
+  });
+  await Promise.all(flights);
+ });
 }
 
 function renderStats(parent){
@@ -202,10 +274,40 @@ let audio;
 function unlockAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){audio??=new AC();if(audio.state==='suspended')void audio.resume().catch(()=>{});}}catch{}}
 document.addEventListener('pointerdown',()=>{if(preferences.sound||preferences.turnAlert)unlockAudio();});
 function tone(freq,duration){if(!audio||audio.state!=='running')return;try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration);}catch{}}
+// Short filtered bursts of noise for paper and a muted impact on the felt.
+let paperBuffer;
+function cardNoise(kind){
+ if(!preferences.sound||audio?.state!=='running')return;
+ try{
+  if(!paperBuffer){
+   paperBuffer=audio.createBuffer(1,Math.floor(audio.sampleRate*.3),audio.sampleRate);
+   const data=paperBuffer.getChannelData(0);
+   for(let i=0;i<data.length;i++)data[i]=2*Math.random()-1;
+  }
+  function burst(delay,length,freq,volume){
+   const t=audio.currentTime+delay,src=audio.createBufferSource(),filter=audio.createBiquadFilter(),amp=audio.createGain();
+   src.buffer=paperBuffer;filter.type='bandpass';filter.frequency.setValueAtTime(freq,t);
+   filter.frequency.exponentialRampToValueAtTime(freq*.55,t+length);
+   amp.gain.setValueAtTime(0,t);amp.gain.linearRampToValueAtTime(volume,t+.004);
+   amp.gain.exponentialRampToValueAtTime(.0001,t+length);
+   src.connect(filter).connect(amp).connect(audio.destination);
+   src.start(t,Math.random()*.04);src.stop(t+length);
+  }
+  if(kind==='shuffle'){
+   for(let i=0;i<15;i++)burst(i*.018,.061,1800+Math.random()*2400,.085);
+   for(let i=0;i<room.game.sizes.length;i++)burst(.62+i*.105,.1,850,.16);
+  }else if(kind==='sweep'){
+   for(let i=0;i<4;i++)burst(i*.045,.24,2100-i*250,.09);
+  }else{
+   burst(0,.22,kind==='draw'?3900:2300,.11);
+   burst(motionEnabled()?.36:.04,.12,520,.26);
+  }
+ }catch{/* Sound is optional even when the audio context is interrupted. */}
+}
 function feedback(before,after){
  const p=before?.game,g=after?.game;if(!p||!g||p.revision===g.revision)return;
  const myTurn=after.actor>=0&&g.turn===after.actor&&p.turn!==after.actor&&!g.paused;
- if(preferences.sound)tone(g.mode==='penalty'?180:440,.09);
+ if(preferences.sound&&g.mode==='penalty'&&p.mode!=='penalty')tone(180,.09);
  if(preferences.haptic){try{tg?.HapticFeedback?.impactOccurred(g.mode==='penalty'?'medium':'light');}catch{}}
  if(myTurn&&preferences.turnAlert){tone(660,.18);try{if(preferences.haptic)tg?.HapticFeedback?.notificationOccurred('success');}catch{}}
 }

@@ -444,3 +444,59 @@ button.lobby-member.vacant{background:none;border:0;padding:0;color:inherit;opac
 #game #opponents .seat.turn:has(.turn-label) .seat-identity :is(.name,.seat-count){color:#fff5d5;font-weight:800}
 @keyframes active-seat-glow{0%,100%{box-shadow:0 0 8px #ffd45c88}50%{box-shadow:0 0 19px #ffd45ccc}}
 @media(prefers-reduced-motion:reduce){#game #opponents .seat.turn:has(.turn-label) .seat-identity{animation:none}}
+
+
+/* A small, static grain tile catches the light on the green felt. */
+#game:not([hidden]){
+ background-image:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='144'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23fff' opacity='.45' filter='url(%23n)' d='M0 0h144v144H0z'/%3E%3C/svg%3E"),
+  radial-gradient(ellipse at 50% 35%,#236342,#073b27 78%,#052b1c);
+ background-blend-mode:soft-light,normal;
+}
+
+/* The bottom card stays on the felt as the top of the pack descends. */
+#deck .deck-back{
+ --depth:clamp(0px,calc((var(--deck-count,1) - 1) * .24px),min(8px,1.1vh));
+ bottom:var(--depth);
+ box-shadow:
+  inset 0 1px 1px #fff9,inset 0 -1px 1px #61451d26,
+  0 min(1px,var(--depth)) #b6a992,0 min(2px,var(--depth)) #f5eedf,
+  0 min(3px,var(--depth)) #c6bda9,0 min(4px,var(--depth)) #eee7db,
+  0 min(5px,var(--depth)) #b3a68e,0 min(6px,var(--depth)) #ece3d1,
+  0 min(7px,var(--depth)) #c0b49a,0 var(--depth) #e8dfcd,
+  0 calc(var(--depth) + 1px) 1px #0007,
+  1px calc(var(--depth) + 3px) 6px #00140fb3;
+}
+#deck .deck-exhausted{box-shadow:none}
+
+/* Keep the original artwork and the corners legible under a satin finish. */
+button.card.original-face::before{
+ content:""!important;position:absolute;inset:0;z-index:1;pointer-events:none;
+ border-radius:inherit;
+ background:linear-gradient(145deg,#fff1,transparent 45%,#7250230c);
+ box-shadow:inset 0 1px 1px #fffa,inset 0 -1px 1px #654f2f33;
+}
+#game .card.original-face,#game[data-phase="two"] #cards>.card.original-face{
+ box-shadow:0 1px 0 #c6bda9,0 2px 2px #00140e80,-1px 4px 7px #00140e4d;
+}
+#game .card.original-face.selected{
+ box-shadow:0 1px 0 #dfd6c3,0 4px 6px #00140e66,0 9px 13px #00140e70;
+}
+
+/* Independent rotation leaves transform available for card flights. */
+#cards>.card:nth-child(6n+1){rotate:-2.4deg}
+#cards>.card:nth-child(6n+2){rotate:1.65deg}
+#cards>.card:nth-child(6n+3){rotate:-1.1deg}
+#cards>.card:nth-child(6n+4){rotate:2.2deg}
+#cards>.card:nth-child(6n+5){rotate:-1.7deg}
+#cards>.card:nth-child(6n){rotate:.8deg}
+
+.table-flight{
+ position:fixed;aspect-ratio:5/7;z-index:999;pointer-events:none;
+ transform-style:preserve-3d;filter:none;
+}
+.table-flight>.card{
+ position:absolute;inset:0;width:100%;height:100%;margin:0;
+ backface-visibility:hidden;animation:none;
+}
+.table-flight>.card.back{transform:rotateY(180deg)}
